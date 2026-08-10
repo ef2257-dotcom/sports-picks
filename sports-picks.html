@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Ledger — Multi-Sport Picks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --felt:#153327;
+    --felt-2:#0e241c;
+    --cream:#EFE7D4;
+    --cream-dim:#c9c0a9;
+    --gold:#C7A34D;
+    --gold-dim:#8f7638;
+    --green-pos:#7fae6b;
+    --red:#c0453b;
+    --line:rgba(239,231,212,0.14);
+    --line-strong:rgba(239,231,212,0.28);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(199,163,77,0.06), transparent 40%),
+      radial-gradient(circle at 85% 100%, rgba(199,163,77,0.05), transparent 40%),
+      var(--felt);
+    color:var(--cream);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:0 0 60px;
+  }
+  .board-frame{max-width:1000px;margin:0 auto;padding:28px 20px 0;}
+  header.top{
+    display:flex;align-items:baseline;justify-content:space-between;
+    border-bottom:2px solid var(--gold-dim);padding-bottom:14px;margin-bottom:22px;
+    flex-wrap:wrap;gap:10px;
+  }
+  header.top h1{
+    font-family:'Oswald',sans-serif;font-weight:700;letter-spacing:0.06em;
+    text-transform:uppercase;font-size:28px;margin:0;color:var(--cream);
+  }
+  header.top h1 span{color:var(--gold);}
+  header.top .tag{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;
+    color:var(--cream-dim);text-transform:uppercase;
+  }
+  nav.leagues{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:26px;}
+  nav.leagues button{
+    font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:0.05em;text-transform:uppercase;
+    background:var(--felt-2);border:1px solid var(--line);color:var(--cream-dim);
+    padding:9px 14px;cursor:pointer;border-radius:2px;transition:all .15s;
+  }
+  nav.leagues button:hover{border-color:var(--gold-dim);color:var(--cream);}
+  nav.leagues button.active{background:var(--gold);color:var(--felt-2);border-color:var(--gold);font-weight:600;}
+  .panel{
+    background:var(--felt-2);border:1px solid var(--line);border-radius:3px;
+    padding:22px 24px;margin-bottom:22px;position:relative;
+  }
+  .panel::before{
+    content:'';position:absolute;top:0;left:0;right:0;height:3px;
+    background:linear-gradient(90deg, var(--gold-dim), var(--gold), var(--gold-dim));opacity:0.6;
+  }
+  .panel h2{
+    font-family:'Oswald',sans-serif;font-size:14px;letter-spacing:0.1em;text-transform:uppercase;
+    color:var(--gold);margin:0 0 16px;display:flex;align-items:center;gap:10px;
+  }
+  .panel h2 .num{
+    font-family:'IBM Plex Mono',monospace;background:var(--gold);color:var(--felt-2);
+    width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;
+    justify-content:center;font-size:11px;font-weight:700;
+  }
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+  @media(max-width:640px){.grid2,.grid3{grid-template-columns:1fr;}}
+  label{
+    display:block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:0.06em;
+    text-transform:uppercase;color:var(--cream-dim);margin-bottom:6px;
+  }
+  select, input[type=number], input[type=text]{
+    width:100%;background:var(--felt);border:1px solid var(--line-strong);color:var(--cream);
+    padding:9px 10px;font-family:'IBM Plex Mono',monospace;font-size:14px;border-radius:2px;margin-bottom:14px;
+  }
+  select:focus, input:focus{outline:1px solid var(--gold);}
+  .btn{
+    font-family:'Oswald',sans-serif;font-size:12.5px;letter-spacing:0.06em;text-transform:uppercase;
+    background:var(--gold);color:var(--felt-2);border:none;padding:11px 18px;border-radius:2px;
+    cursor:pointer;font-weight:600;transition:filter .15s;
+  }
+  .btn:hover{filter:brightness(1.1);}
+  .btn.secondary{background:transparent;color:var(--cream-dim);border:1px solid var(--line-strong);}
+  .btn.small{padding:6px 10px;font-size:11px;}
+  .btn.danger{background:var(--red);color:var(--cream);}
+  table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:12.5px;}
+  th{
+    text-align:left;text-transform:uppercase;font-size:10px;letter-spacing:0.06em;
+    color:var(--cream-dim);border-bottom:1px solid var(--line-strong);padding:8px 6px;
+  }
+  td{padding:8px 6px;border-bottom:1px solid var(--line);}
+  tr:hover td{background:rgba(199,163,77,0.04);}
+  .ratings-table td:nth-child(2), .ratings-table th:nth-child(2){text-align:right;}
+  .helptext{font-size:12px;color:var(--cream-dim);line-height:1.55;margin:0 0 14px;}
+  .flex-between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+  .empty{color:var(--cream-dim);font-style:italic;font-size:12.5px;padding:10px 0;}
+  .subnote{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--cream-dim);}
+  code{background:var(--felt);padding:1px 5px;border-radius:2px;font-size:11px;}
+  .pick-card{
+    background:var(--felt);border:1px solid var(--line-strong);border-radius:3px;
+    padding:14px 18px;margin-bottom:10px;
+  }
+  .pick-card .fixture{
+    font-family:'Oswald',sans-serif;font-size:14px;letter-spacing:0.02em;text-transform:uppercase;
+    color:var(--cream);margin-bottom:8px;
+  }
+  .pick-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .conf-bar{
+    flex:1;min-width:140px;height:10px;background:var(--felt-2);border-radius:5px;overflow:hidden;
+    border:1px solid var(--line);
+  }
+  .conf-bar .fill{height:100%;background:var(--gold);}
+  .pick-name{
+    font-family:'IBM Plex Mono',monospace;font-weight:700;color:var(--green-pos);font-size:14px;
+  }
+  .conf-num{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--cream-dim);min-width:48px;text-align:right;}
+  footer{
+    text-align:center;color:var(--cream-dim);font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;margin-top:10px;letter-spacing:0.04em;
+  }
+</style>
+</head>
+<body>
+<div class="board-frame">
+
+  <header class="top">
+    <h1>THE <span>LEDGER</span></h1>
+    <div class="tag">Elo model · win predictions</div>
+  </header>
+
+  <nav class="leagues" id="leagueNav"></nav>
+
+  <!-- LIVE AFL FEED -->
+  <section class="panel" id="liveFeedPanel">
+    <h2><span class="num">⟳</span>Live AFL Feed <span style="color:var(--cream-dim);font-size:11px;text-transform:none;letter-spacing:0;">(pipeline, separate from manual entry)</span></h2>
+    <p class="helptext">Paste the raw GitHub URL for your AFL Elo pipeline's <code>afl-data.json</code> once it's running. This panel pulls straight from that always-on feed — it doesn't touch the manual ratings/picks below.</p>
+    <div class="grid2">
+      <div>
+        <label>Raw data URL</label>
+        <input type="text" id="liveFeedUrl" placeholder="https://raw.githubusercontent.com/you/repo/main/data/afl-data.json">
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px;">
+        <button class="btn" id="fetchLiveFeed" style="margin-bottom:14px;">Fetch live picks</button>
+      </div>
+    </div>
+    <div id="liveFeedStatus" class="subnote" style="margin-bottom:10px;"></div>
+    <div id="liveFeedPicks"></div>
+  </section>
+
+  <!-- RATINGS PANEL -->
+  <section class="panel">
+    <h2><span class="num">1</span>Team Ratings — <span id="leagueLabel1"></span></h2>
+    <p class="helptext">Every team starts at 1500. Enter a completed result to update both teams' ratings — the model needs real results to sharpen its picks over the season.</p>
+
+    <div class="grid3">
+      <div>
+        <label>Team A</label>
+        <select id="matchTeamA"></select>
+      </div>
+      <div>
+        <label>Team B</label>
+        <select id="matchTeamB"></select>
+      </div>
+      <div>
+        <label>Margin (Team A pts − Team B pts)</label>
+        <input type="number" id="matchMargin" placeholder="e.g. 12 or -6">
+      </div>
+    </div>
+    <div class="grid3">
+      <div>
+        <label>K-factor</label>
+        <input type="number" id="kFactor" value="24">
+      </div>
+      <div>
+        <label>Home team</label>
+        <select id="homeTeamSel">
+          <option value="A">Team A</option>
+          <option value="B">Team B</option>
+          <option value="none">Neutral venue</option>
+        </select>
+      </div>
+      <div>
+        <label>Home advantage (Elo pts)</label>
+        <input type="number" id="homeAdv" value="35">
+      </div>
+    </div>
+    <button class="btn" id="submitMatch">Record result &amp; update ratings</button>
+
+    <div style="margin-top:20px;">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <span class="helptext" style="margin:0;">Current ratings, high to low</span>
+        <button class="btn secondary small" id="addTeamBtn">+ Add team</button>
+      </div>
+      <table class="ratings-table">
+        <thead><tr><th>Team</th><th>Rating</th><th></th></tr></thead>
+        <tbody id="ratingsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- PICKS PANEL -->
+  <section class="panel">
+    <h2><span class="num">2</span>Upcoming Picks</h2>
+    <p class="helptext">Add the fixtures you want a pick for. The model gives the predicted winner and its confidence based on the current Elo gap. Once a match is played, record the result above (which also removes it from this list).</p>
+
+    <div class="grid3">
+      <div>
+        <label>Team A</label>
+        <select id="pickTeamA"></select>
+      </div>
+      <div>
+        <label>Team B</label>
+        <select id="pickTeamB"></select>
+      </div>
+      <div>
+        <label>Home team</label>
+        <select id="pickHome">
+          <option value="A">Team A</option>
+          <option value="B">Team B</option>
+          <option value="none">Neutral venue</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn" id="addFixtureBtn">Add fixture</button>
+
+    <div id="picksList" style="margin-top:18px;"></div>
+    <div id="picksEmpty" class="empty" style="display:none;">No fixtures added yet.</div>
+  </section>
+
+  <footer>Predictions come from Elo ratings on results you enter — treat as a model opinion, not a guarantee.</footer>
+</div>
+
+<script>
+const LEAGUES = {
+  afl: { name:'AFL', teams:['Adelaide Crows','Brisbane Lions','Carlton','Collingwood','Essendon','Fremantle','Geelong Cats','Gold Coast Suns','GWS Giants','Hawthorn','Melbourne','North Melbourne','Port Adelaide','Richmond','St Kilda','Sydney Swans','West Coast Eagles','Western Bulldogs'] },
+  nrl: { name:'NRL', teams:['Brisbane Broncos','Canterbury Bulldogs','North Qld Cowboys','Dolphins','St George Illawarra Dragons','Parramatta Eels','Newcastle Knights','Penrith Panthers','South Sydney Rabbitohs','Canberra Raiders','Sydney Roosters','Manly Sea Eagles','Cronulla Sharks','Melbourne Storm','Wests Tigers','Gold Coast Titans','NZ Warriors'] },
+  aleague: { name:'A-League Men', teams:['Adelaide United','Auckland FC','Brisbane Roar','Central Coast Mariners','Macarthur FC','Melbourne City','Melbourne Victory','Newcastle Jets','Perth Glory','Sydney FC','Wellington Phoenix','Western Sydney Wanderers','Western United'] },
+  nbl: { name:'NBL', teams:['Adelaide 36ers','Brisbane Bullets','Cairns Taipans','Illawarra Hawks','Melbourne United','New Zealand Breakers','Perth Wildcats','South East Melbourne Phoenix','Sydney Kings','Tasmania JackJumpers'] },
+  rugby: { name:'Super Rugby AU', teams:['ACT Brumbies','NSW Waratahs','Queensland Reds','Western Force'] },
+  custom: { name:'Custom', teams:[] }
+};
+
+let state = { ratings:{}, fixtures:{} };
+let currentLeague = 'afl';
+
+function defaultRatingsFor(leagueId){
+  return LEAGUES[leagueId].teams.map(t => ({name:t, rating:1500}));
+}
+
+async function loadState(){
+  try{
+    const r = await window.storage.get('sports-picks:ratings');
+    state.ratings = r ? JSON.parse(r.value) : {};
+  }catch(e){ state.ratings = {}; }
+  try{
+    const f = await window.storage.get('sports-picks:fixtures');
+    state.fixtures = f ? JSON.parse(f.value) : {};
+  }catch(e){ state.fixtures = {}; }
+
+  Object.keys(LEAGUES).forEach(id => {
+    if(!state.ratings[id] || state.ratings[id].length === 0){
+      state.ratings[id] = defaultRatingsFor(id);
+    }
+    if(!state.fixtures[id]) state.fixtures[id] = [];
+  });
+  await saveRatings();
+  await saveFixtures();
+}
+
+async function saveRatings(){
+  try{ await window.storage.set('sports-picks:ratings', JSON.stringify(state.ratings)); }
+  catch(e){ console.error('save ratings failed', e); }
+}
+async function saveFixtures(){
+  try{ await window.storage.set('sports-picks:fixtures', JSON.stringify(state.fixtures)); }
+  catch(e){ console.error('save fixtures failed', e); }
+}
+
+function eloProb(ratingA, ratingB){
+  return 1 / (1 + Math.pow(10, (ratingB - ratingA) / 400));
+}
+
+function fmtPct(x){ return (x*100).toFixed(1) + '%'; }
+
+function renderLeagueNav(){
+  const nav = document.getElementById('leagueNav');
+  nav.innerHTML = '';
+  Object.entries(LEAGUES).forEach(([id,l]) => {
+    const b = document.createElement('button');
+    b.textContent = l.name;
+    if(id === currentLeague) b.classList.add('active');
+    b.onclick = () => { currentLeague = id; renderAll(); };
+    nav.appendChild(b);
+  });
+}
+
+function currentTeams(){ return state.ratings[currentLeague] || []; }
+
+function populateTeamSelect(sel){
+  sel.innerHTML = '';
+  currentTeams().slice().sort((a,b)=>b.rating-a.rating).forEach(t => {
+    const o = document.createElement('option');
+    o.value = t.name; o.textContent = `${t.name} (${Math.round(t.rating)})`;
+    sel.appendChild(o);
+  });
+}
+
+function renderRatingsTable(){
+  document.getElementById('leagueLabel1').textContent = LEAGUES[currentLeague].name;
+  const body = document.getElementById('ratingsBody');
+  body.innerHTML = '';
+  const sorted = currentTeams().slice().sort((a,b)=>b.rating-a.rating);
+  if(sorted.length === 0){
+    body.innerHTML = '<tr><td colspan="3" class="empty">No teams yet — add one below.</td></tr>';
+    return;
+  }
+  sorted.forEach(t => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${t.name}</td><td>${Math.round(t.rating)}</td>
+      <td><button class="btn secondary small" data-team="${t.name}">Remove</button></td>`;
+    tr.querySelector('button').onclick = async () => {
+      state.ratings[currentLeague] = state.ratings[currentLeague].filter(x => x.name !== t.name);
+      await saveRatings();
+      renderAll();
+    };
+    body.appendChild(tr);
+  });
+}
+
+function renderTeamSelects(){
+  populateTeamSelect(document.getElementById('matchTeamA'));
+  populateTeamSelect(document.getElementById('matchTeamB'));
+  populateTeamSelect(document.getElementById('pickTeamA'));
+  populateTeamSelect(document.getElementById('pickTeamB'));
+}
+
+async function addTeam(){
+  const name = prompt('Team name:');
+  if(!name) return;
+  if(!state.ratings[currentLeague]) state.ratings[currentLeague] = [];
+  if(state.ratings[currentLeague].some(t => t.name.toLowerCase() === name.toLowerCase())){
+    alert('That team already exists in this league.');
+    return;
+  }
+  state.ratings[currentLeague].push({name, rating:1500});
+  await saveRatings();
+  renderAll();
+}
+
+async function recordMatch(){
+  const teams = state.ratings[currentLeague];
+  const nameA = document.getElementById('matchTeamA').value;
+  const nameB = document.getElementById('matchTeamB').value;
+  const margin = parseFloat(document.getElementById('matchMargin').value);
+  const k = parseFloat(document.getElementById('kFactor').value) || 24;
+  const homeSel = document.getElementById('homeTeamSel').value;
+  const homeAdv = parseFloat(document.getElementById('homeAdv').value) || 0;
+
+  if(!nameA || !nameB || nameA === nameB){ alert('Pick two different teams.'); return; }
+  if(isNaN(margin)){ alert('Enter the margin for this match.'); return; }
+
+  const teamA = teams.find(t => t.name === nameA);
+  const teamB = teams.find(t => t.name === nameB);
+
+  let adjA = teamA.rating, adjB = teamB.rating;
+  if(homeSel === 'A') adjA += homeAdv;
+  if(homeSel === 'B') adjB += homeAdv;
+
+  const expectedA = eloProb(adjA, adjB);
+  const actualA = margin > 0 ? 1 : (margin < 0 ? 0 : 0.5);
+  const marginMult = Math.log(Math.abs(margin) + 1) / Math.log(20) + 0.5;
+  const cappedMult = Math.min(marginMult, 2.0);
+
+  const deltaA = k * cappedMult * (actualA - expectedA);
+  teamA.rating += deltaA;
+  teamB.rating -= deltaA;
+
+  // Remove this fixture from the picks list if it was sitting there
+  state.fixtures[currentLeague] = state.fixtures[currentLeague].filter(f =>
+    !((f.teamA === nameA && f.teamB === nameB) || (f.teamA === nameB && f.teamB === nameA))
+  );
+
+  await saveRatings();
+  await saveFixtures();
+  document.getElementById('matchMargin').value = '';
+  renderAll();
+}
+
+async function addFixture(){
+  const nameA = document.getElementById('pickTeamA').value;
+  const nameB = document.getElementById('pickTeamB').value;
+  const home = document.getElementById('pickHome').value;
+  if(!nameA || !nameB || nameA === nameB){ alert('Pick two different teams.'); return; }
+
+  const exists = state.fixtures[currentLeague].some(f =>
+    (f.teamA === nameA && f.teamB === nameB) || (f.teamA === nameB && f.teamB === nameA)
+  );
+  if(exists){ alert('That fixture is already in your picks list.'); return; }
+
+  state.fixtures[currentLeague].push({ id: Date.now().toString(36), teamA: nameA, teamB: nameB, home });
+  await saveFixtures();
+  renderPicks();
+}
+
+async function removeFixture(id){
+  state.fixtures[currentLeague] = state.fixtures[currentLeague].filter(f => f.id !== id);
+  await saveFixtures();
+  renderPicks();
+}
+
+function renderPicks(){
+  const list = document.getElementById('picksList');
+  const emptyMsg = document.getElementById('picksEmpty');
+  const fixtures = state.fixtures[currentLeague] || [];
+  list.innerHTML = '';
+
+  if(fixtures.length === 0){
+    emptyMsg.style.display = 'block';
+    return;
+  }
+  emptyMsg.style.display = 'none';
+
+  const teams = state.ratings[currentLeague];
+  const homeAdv = 35;
+
+  // Compute predictions, then sort by confidence (most one-sided first)
+  const withPreds = fixtures.map(f => {
+    const teamA = teams.find(t => t.name === f.teamA);
+    const teamB = teams.find(t => t.name === f.teamB);
+    if(!teamA || !teamB) return null;
+    let adjA = teamA.rating, adjB = teamB.rating;
+    if(f.home === 'A') adjA += homeAdv;
+    if(f.home === 'B') adjB += homeAdv;
+    const probA = eloProb(adjA, adjB);
+    const pick = probA >= 0.5 ? f.teamA : f.teamB;
+    const conf = probA >= 0.5 ? probA : (1-probA);
+    return {...f, probA, pick, conf};
+  }).filter(Boolean).sort((a,b) => b.conf - a.conf);
+
+  withPreds.forEach(f => {
+    const card = document.createElement('div');
+    card.className = 'pick-card';
+    const homeTag = f.home === 'A' ? `(${f.teamA} home)` : (f.home === 'B' ? `(${f.teamB} home)` : '(neutral)');
+    card.innerHTML = `
+      <div class="fixture">${f.teamA} v ${f.teamB} <span style="color:var(--cream-dim);font-size:11px;">${homeTag}</span></div>
+      <div class="pick-row">
+        <span class="pick-name">${f.pick}</span>
+        <div class="conf-bar"><div class="fill" style="width:${(f.conf*100).toFixed(0)}%"></div></div>
+        <span class="conf-num">${fmtPct(f.conf)}</span>
+        <button class="btn danger small" data-id="${f.id}">Remove</button>
+      </div>
+    `;
+    card.querySelector('button').onclick = () => removeFixture(f.id);
+    list.appendChild(card);
+  });
+}
+
+function renderAll(){
+  renderLeagueNav();
+  renderTeamSelects();
+  renderRatingsTable();
+  renderPicks();
+}
+
+async function loadLiveFeedUrl(){
+  try{
+    const r = await window.storage.get('sports-picks:live-feed-url');
+    return r ? r.value : '';
+  }catch(e){ return ''; }
+}
+async function saveLiveFeedUrl(url){
+  try{ await window.storage.set('sports-picks:live-feed-url', url); }
+  catch(e){ console.error('save url failed', e); }
+}
+
+async function fetchLiveFeed(){
+  const urlInput = document.getElementById('liveFeedUrl');
+  const status = document.getElementById('liveFeedStatus');
+  const picksEl = document.getElementById('liveFeedPicks');
+  const url = urlInput.value.trim();
+  if(!url){ status.textContent = 'Paste your pipeline\'s raw data URL first.'; return; }
+
+  await saveLiveFeedUrl(url);
+  status.textContent = 'Fetching…';
+  picksEl.innerHTML = '';
+
+  try{
+    const res = await fetch(url, { cache: 'no-store' });
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if(!data.upcomingPicks){
+      status.textContent = 'Fetched OK, but no upcomingPicks field found — check the pipeline has run at least once.';
+      return;
+    }
+
+    const when = data.lastUpdated ? new Date(data.lastUpdated).toLocaleString() : 'unknown';
+    status.textContent = `Live — pipeline last updated ${when}. ${data.upcomingPicks.length} upcoming fixture(s).`;
+
+    const sorted = data.upcomingPicks.slice().sort((a,b) => b.confidence - a.confidence);
+    if(sorted.length === 0){
+      picksEl.innerHTML = '<div class="empty">No upcoming fixtures in the feed right now.</div>';
+      return;
+    }
+    sorted.forEach(f => {
+      const card = document.createElement('div');
+      card.className = 'pick-card';
+      card.innerHTML = `
+        <div class="fixture">${f.hteam} v ${f.ateam} <span style="color:var(--cream-dim);font-size:11px;">${f.roundname || ''} · ${f.venue || ''}</span></div>
+        <div class="pick-row">
+          <span class="pick-name">${f.pick}</span>
+          <div class="conf-bar"><div class="fill" style="width:${(f.confidence*100).toFixed(0)}%"></div></div>
+          <span class="conf-num">${(f.confidence*100).toFixed(1)}%</span>
+        </div>
+      `;
+      picksEl.appendChild(card);
+    });
+  }catch(e){
+    status.textContent = `Couldn't fetch that feed (${e.message}). Check the URL and that the pipeline has run.`;
+  }
+}
+
+document.getElementById('submitMatch').onclick = recordMatch;
+document.getElementById('addTeamBtn').onclick = addTeam;
+document.getElementById('addFixtureBtn').onclick = addFixture;
+document.getElementById('fetchLiveFeed').onclick = fetchLiveFeed;
+
+(async () => {
+  await loadState();
+  renderAll();
+  const savedUrl = await loadLiveFeedUrl();
+  if(savedUrl){
+    document.getElementById('liveFeedUrl').value = savedUrl;
+    fetchLiveFeed();
+  }
+})();
+</script>
+</body>
+</html>
