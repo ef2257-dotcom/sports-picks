@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yard Manager</title>
-<meta name="claude:search" content="A phone-friendly service-car tracker for a Mercedes-Benz dealership. Staff book customer cars in, then move each one through service, wash and detail until it is ready for pickup and collected, while tracking customer keys on reusable QR key tags and logging every move. A dashboard flags cars running late for their pickup time, and a big-screen TV board shows every car's stage. Similar to a service workshop board, job tracker or key log.">
+<meta name="claude:search" content="A phone-friendly service-car tracker for a Mercedes-Benz dealership. Staff book customer cars in, then move each one through service, wash and detail until it is ready for pickup and collected, while tracking customer keys on reusable QR key tags and logging every move. When a car is ready every open screen shows an alert, and staff copy a ready message and mark the customer as told. A dashboard flags cars running late, and a big-screen TV board shows every car's stage. Similar to a service workshop board, job tracker or key log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -90,6 +90,16 @@ nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
 .who{display:grid;gap:8px;margin-top:12px}
 .who button{text-align:left;min-height:56px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
 .who small{display:block;color:var(--mut)}
+#alerts{position:sticky;top:0;z-index:40}
+.ralert{background:var(--g2);color:light-dark(#fff,#0b0d10);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #0003}
+.ralert b{font:700 18px "Inter Tight"}.ralert .grow{min-width:180px}
+.ralert .btn{min-height:40px;background:#fff;color:#111418;border-color:#fff}
+body.tv .ralert{font-size:24px;padding:16px 28px}body.tv .ralert b{font-size:30px}
+.readybox{border-radius:14px;padding:16px;background:light-dark(#e3edf9,#1c2a3d)}
+.readybox textarea{min-height:70px;margin:8px 0;font-size:15px}
+.tvcard.new{box-shadow:0 0 0 4px var(--lime)}
+.tvcard .call{color:var(--lime);font-weight:600}
+@media(prefers-reduced-motion:no-preference){.tvcard.new{animation:pulse 1.2s ease-in-out 6}@keyframes pulse{50%{box-shadow:0 0 0 10px #d9dde200}}}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;max-width:90vw}
 #toast.err{background:var(--coral);color:#2a0c05}
 .empty{text-align:center;color:var(--mut);padding:28px 8px}
@@ -116,6 +126,7 @@ body.tv header.top,body.tv nav.tabs{display:none}
 <body>
 <header class="top"><div class="wrap"><b>Yard Manager</b><div class="me" id="me"></div></div></header>
 <div id="banner"></div>
+<div id="alerts" aria-live="assertive"></div>
 <main id="view"><div class="wrap"><p class="mut">Loading the yard…</p></div></main>
 <nav class="tabs" id="tabs"></nav>
 <div id="toast" role="status"></div>
@@ -135,7 +146,9 @@ body.tv header.top,body.tv nav.tabs{display:none}
                    loc, started:{by,at},
                    steps:{ service|wash|detail|collected: { to, by, at } },
                    moves:{ id:{ from, to, by, at, why } },
+                   told:{ by, at } | null,   (customer told the car is ready)
                    keyOut:{ by, at } | null, keyLog:{ id:{ act, by, at } } }
+     config/settings { dealer, extra }   (wording of the ready message)
    Times are milliseconds (Date.now()). "to"/"by" are staff ids.
    ========================================================================= */
 
@@ -168,6 +181,7 @@ const S = {
   jobs: {}, staff: {}, jobsLoaded: false, staffLoaded: false,
   me: null, admin: false, canWrite: true, offline: false, slow: false, err: '',
   ui: { q: '', stage: 'active', loc: '' }, draft: null, pending: false,
+  settings: {}, readySeen: null, alerts: [], fresh: {},
 };
 let db = null, user = null, assets = null, downloads = null;
 
@@ -215,6 +229,54 @@ function toast(msg, err) {
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3000);
 }
+/** The "your car is ready" text for a customer. */
+function readyMsg(j) {
+  const first = (j.customer || '').trim().split(/\s+/)[0];
+  const dealer = (S.settings.dealer || '').trim();
+  return `Hi${first ? ' ' + first : ''}, your ${j.model || 'car'} (${j.rego}) is ready to collect${dealer ? ' from ' + dealer : ''}. ${(S.settings.extra || '').trim()}`.trim();
+}
+/** Short two-tone chime. Browsers only allow sound after someone has tapped
+ *  the page once, so the audio is unlocked on the first tap. */
+let audio = null;
+addEventListener('pointerdown', () => {
+  try { audio = audio || new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch {}
+}, { once: false, passive: true });
+function chime() {
+  if (!audio || audio.state !== 'running') return;
+  [880, 1175].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.25;
+    o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.start(t); o.stop(t + 0.65);
+  });
+}
+/** Banner at the top of every open screen when a car becomes ready. */
+function renderAlerts() {
+  $('#alerts').innerHTML = S.alerts.map((id) => {
+    const j = S.jobs[id]; if (!j || j.stage !== 'ready') return '';
+    return `<div class="ralert"><div class="grow"><b>${esc(j.rego)} is ready for pickup</b>
+      <div class="small">${esc(carName(j))}${j.customer ? ' · ' + esc(j.customer) : ''}${j.phone ? ' · ' + esc(j.phone) : ''}</div></div>
+      ${route().v === 'tv' ? '' : `<a class="btn sm" href="#car-${esc(j.id)}" data-act="dismiss" data-job="${esc(j.id)}" data-open="1">Open</a>`}
+      <button class="btn sm" data-act="dismiss" data-job="${esc(j.id)}">Dismiss</button></div>`;
+  }).join('');
+}
+/** Called on every update: spot cars that have just become ready. */
+function checkReady() {
+  const ready = Object.values(S.jobs).filter((j) => j.stage === 'ready').map((j) => j.id);
+  if (!S.readySeen) { S.readySeen = new Set(ready); return; }   // first load: nothing is "new"
+  const fresh = ready.filter((id) => !S.readySeen.has(id));
+  S.readySeen = new Set(ready);
+  S.alerts = S.alerts.filter((id) => ready.includes(id));
+  if (!fresh.length) return renderAlerts();
+  fresh.forEach((id) => {
+    S.fresh[id] = Date.now();
+    // The person who just finished the detail doesn't need telling.
+    if (S.jobs[id].steps?.detail?.by !== S.me || route().v === 'tv') S.alerts.unshift(id);
+  });
+  renderAlerts(); chime();
+  if (route().v === 'tv') setTimeout(() => { S.alerts = S.alerts.filter((x) => !fresh.includes(x)); renderAlerts(); }, 120000);
+}
+
 /** In-page yes/no dialog (the page can't use confirm()). */
 function ask(text, okLabel = 'Yes') {
   return new Promise((res) => {
@@ -328,6 +390,7 @@ VIEWS.home = () => {
   const count = (id) => id === 'collected' ? collectedToday() : jobs.filter((j) => j.stage === id).length;
   const late = open.filter(isLate), soon = open.filter(isSoon);
   const ready = open.filter((j) => j.stage === 'ready');
+  const toCall = ready.filter((j) => !j.told).sort((a, b) => a.stageAt - b.stageAt), told = ready.filter((j) => j.told);
   const keys = open.filter((j) => j.keyOut).sort((a, b) => a.keyOut.at - b.keyOut.at);
   // My tasks: steps assigned to me that aren't done yet, on cars still in
   const mine = [];
@@ -338,7 +401,7 @@ VIEWS.home = () => {
   mine.sort((a, b) => b.now - a.now || (a.j.due || 9e15) - (b.j.due || 9e15));
   return `
   <section class="hero"><div class="wrap">
-    <h1>${late.length ? `${late.length} car${late.length === 1 ? '' : 's'} running late` : soon.length ? `${soon.length} car${soon.length === 1 ? '' : 's'} due in the next hour` : 'Everything is on time'}</h1>
+    <h1>${toCall.length ? `${toCall.length} car${toCall.length === 1 ? ' is' : 's are'} ready: customer${toCall.length === 1 ? '' : 's'} not told yet` : late.length ? `${late.length} car${late.length === 1 ? '' : 's'} running late` : soon.length ? `${soon.length} car${soon.length === 1 ? '' : 's'} due in the next hour` : 'Everything is on time'}</h1>
     <p>${open.length} car${open.length === 1 ? '' : 's'} in · ${ready.length} ready for pickup · ${keys.length} key set${keys.length === 1 ? '' : 's'} out</p>
   </div></section>
   <div class="wrap">
@@ -357,8 +420,16 @@ VIEWS.home = () => {
         </section>
       </div>
       <div>
-        <section class="card"><h2>Ready for pickup</h2>
-          ${ready.length ? `<ul class="list">${ready.map((j) => jobRow(j, `${j.phone ? 'Call ' + esc(j.phone) + ' · ' : ''}Ready since ${clock(j.stageAt)}`)).join('')}</ul>` : '<p class="mut">None waiting.</p>'}
+        <section class="card"><h2>Ready: call these customers</h2>
+          ${toCall.length ? toCall.map((j) => `<div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>
+              <div class="small">${esc(j.customer || 'No name')}${j.phone ? ' · <b>' + esc(j.phone) + '</b>' : ''}</div>
+              <div class="small alert">Ready ${dur(Date.now() - j.stageAt)} ago, not told yet</div></div>
+              <div style="display:grid;gap:6px"><button class="btn sm" data-act="copyMsg" data-job="${esc(j.id)}">Copy message</button>
+              <button class="btn blue sm" data-act="told" data-job="${esc(j.id)}">Customer told</button></div></div>`).join('')
+            : '<p class="mut">Every customer with a ready car has been told.</p>'}
+        </section>
+        <section class="card"><h2>Told, waiting for pickup</h2>
+          ${told.length ? `<ul class="list">${told.map((j) => jobRow(j, `Told ${clock(j.told.at)} by ${esc(staffName(j.told.by))}${j.phone ? ' · ' + esc(j.phone) : ''}`)).join('')}</ul>` : '<p class="mut">None waiting.</p>'}
         </section>
         <section class="card"><h2>Keys out</h2>${keyList(keys)}</section>
       </div>
@@ -411,6 +482,7 @@ VIEWS.car = (id) => {
   const hist = [
     { at: j.created, t: 'Booked in', d: esc(staffName(j.bookedBy)) },
     ...(j.started?.at ? [{ at: j.started.at, t: 'Service started', d: esc(staffName(j.started.by)) }] : []),
+    ...(j.told?.at ? [{ at: j.told.at, t: 'Customer told the car is ready', d: esc(staffName(j.told.by)) }] : []),
     ...Object.entries(j.steps || {}).filter(([, s]) => s && s.at).map(([k, s]) => ({ at: s.at, t: k === 'collected' ? 'Collected by customer' : `${STEP_NAMES[k]} done`, d: esc(staffName(s.by)) })),
     ...Object.values(j.moves || {}).map((m) => ({ at: m.at, t: `Moved ${m.from ? esc(m.from) + ' → ' : 'to '}${esc(m.to || '—')}`, d: `${esc(m.why || '')}${m.why ? ' · ' : ''}${esc(staffName(m.by))}` })),
     ...Object.values(j.keyLog || {}).map((k) => ({ at: k.at, t: { take: 'Keys taken', return: 'Keys returned', customer: 'Keys handed to customer' }[k.act] || 'Keys', d: esc(staffName(k.by)) })),
@@ -443,6 +515,14 @@ VIEWS.car = (id) => {
       <div class="steps">${STAGES.map((s, i) => `<div class="${i <= si ? 'on' : ''}"></div>`).join('')}</div>
       <div class="steplabels">${STAGES.map((s) => `<span>${s.short}</span>`).join('')}</div>
       ${st.next ? `<button class="btn blue big" style="margin-top:14px" data-act="advance" data-job="${esc(j.id)}">${st.next}</button>` : '<p class="mut">This car has been collected.</p>'}
+      ${j.stage === 'ready' ? `<div class="readybox" style="margin-top:12px">
+        ${j.told ? `<b>Customer told</b> <span class="small">by ${esc(staffName(j.told.by))} at ${clock(j.told.at)}</span>
+            <div><button class="btn sm" style="margin-top:8px" data-act="untold" data-job="${esc(j.id)}">Undo</button></div>`
+          : `<b>Let the customer know</b>${j.phone ? ` <span class="small">${esc(j.customer || '')} · ${esc(j.phone)}</span>` : ''}
+            <textarea id="msg-${esc(j.id)}" readonly aria-label="Message to the customer">${esc(readyMsg(j))}</textarea>
+            <div class="row"><button class="btn" data-act="copyMsg" data-job="${esc(j.id)}">Copy message</button>
+            <button class="btn blue" data-act="told" data-job="${esc(j.id)}">Customer told</button></div>`}
+      </div>` : ''}
       ${si > 0 ? `<button class="btn sm" style="margin-top:10px" data-act="back" data-job="${esc(j.id)}">Undo: move back to ${STAGES[si - 1].label}</button>` : ''}
       <div style="margin-top:12px">${Object.entries(STEP_NAMES).map(([k, name]) => {
         const s = j.steps?.[k] || {}, now = st.step === k;
@@ -588,6 +668,15 @@ VIEWS.admin = () => {
         <button class="btn pri" style="grid-column:1/-1">Add staff member</button>
       </form>
     </section>
+    <section class="card"><h2>Ready message</h2>
+      <p class="small mut" style="margin-top:0">Used in the "your car is ready" text that staff copy and send.</p>
+      <form data-form="settings" class="grid2">
+        <label>Dealership name<input id="setDealer" value="${esc(S.settings.dealer || '')}" placeholder="e.g. your dealership's name"></label>
+        <label>Extra line<input id="setExtra" value="${esc(S.settings.extra || '')}" placeholder="e.g. Service desk open until 5:30pm"></label>
+        <button class="btn pri" style="grid-column:1/-1">Save message</button>
+      </form>
+      <p class="small mut">Preview: ${esc(readyMsg({ customer: 'Olivia Grant', model: 'GLC 300 4MATIC', rego: '1ABC234' }))}</p>
+    </section>
     <section class="card"><h2>Old records</h2>
       <p class="small mut" style="margin-top:0">Collected cars stay searchable. Clear the ones collected more than 90 days ago to keep the app quick.</p>
       <button class="btn" data-act="cleanup" ${old ? '' : 'disabled'}>Clear ${old} car${old === 1 ? '' : 's'} collected over 90 days ago</button>
@@ -601,9 +690,9 @@ VIEWS.tv = () => {
   const col = (s) => {
     const list = open.filter((j) => j.stage === s.id);
     return `<div class="tvcol"><h2>${s.label} · ${list.length}</h2>${list.map((j) => `
-      <div class="tvcard ${isLate(j) ? 'late' : ''}"><span class="rego">${esc(j.rego)}</span>
+      <div class="tvcard ${isLate(j) ? 'late' : ''} ${S.fresh[j.id] && Date.now() - S.fresh[j.id] < 600000 ? 'new' : ''}"><span class="rego">${esc(j.rego)}</span>
       <div>${esc(j.model || carName(j))}</div>
-      <div style="opacity:.85">${s.id === 'ready' ? 'Ready since ' + clock(j.stageAt) : j.due ? (isLate(j) ? 'Late, was due ' : 'Due ') + dueText(j.due) : 'No pickup time'}</div></div>`).join('')}</div>`;
+      ${s.id === 'ready' ? `<div class="${j.told ? '' : 'call'}">${j.told ? 'Customer told ' + clock(j.told.at) : 'Call customer'}</div>` : ''}<div style="opacity:.85">${s.id === 'ready' ? 'Ready since ' + clock(j.stageAt) : j.due ? (isLate(j) ? 'Late, was due ' : 'Due ') + dueText(j.due) : 'No pickup time'}</div></div>`).join('')}</div>`;
   };
   const keys = open.filter((j) => j.keyOut), over = keys.filter(keyOver).length;
   return `<div class="tvh"><h1>Service board</h1><div class="clock">${clock(Date.now())}</div></div>
@@ -644,6 +733,27 @@ const ACT = {
   setMe: (d) => { S.me = d.id; try { localStorage.setItem('ym-me', d.id); } catch {} $('#modal').innerHTML = ''; render(); },
   closeModal: (d) => { $('#modal').innerHTML = ''; if (d.go) go(d.go); },
   filterStage: (d) => { S.ui.stage = d.s; go('cars'); },
+  dismiss: (d) => { S.alerts = S.alerts.filter((x) => x !== d.job); renderAlerts(); if (d.open) go('car-' + d.job); },
+  copyMsg: async (d) => {
+    const j = S.jobs[d.job]; if (!j) return;
+    try { await navigator.clipboard.writeText(readyMsg(j)); toast('Message copied. Paste it into a text to ' + (j.phone || 'the customer')); }
+    catch {
+      // Copying was blocked: show the message so it can be copied by hand.
+      $('#modal').innerHTML = `<div class="overlay"><div class="dialog"><h2>Message for ${esc(j.customer || j.rego)}</h2>
+        ${j.phone ? `<p class="small" style="margin:0 0 8px">Send to <b>${esc(j.phone)}</b></p>` : ''}
+        <textarea id="msgCopy" readonly aria-label="Message">${esc(readyMsg(j))}</textarea>
+        <p class="small mut">Press and hold the text, then choose Copy.</p>
+        <button class="btn pri" data-act="closeModal" style="width:100%">Done</button></div></div>`;
+      $('#msgCopy').focus(); $('#msgCopy').select();
+    }
+  },
+  told: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    if (await write('jobs/' + j.id, (r) => r.update({ told: { by: S.me, at: Date.now() } }))) {
+      S.alerts = S.alerts.filter((x) => x !== j.id); renderAlerts(); toast(`${j.rego}: customer told`);
+    }
+  },
+  untold: (d) => write('jobs/' + d.job, (r) => r.update({ told: null })),
   advance: (d, b) => { const j = S.jobs[d.job]; if (j) { b.disabled = true; advance(j).finally(() => (b.disabled = false)); } },
   back: async (d) => {
     const j = S.jobs[d.job]; if (!j || !needMe()) return;
@@ -652,6 +762,7 @@ const ACT = {
     const up = { stage: prev.id, stageAt: Date.now() };
     if (prev.step) up.steps = { [prev.step]: { by: null, at: null } };   // that step is no longer done
     if (prev.id === 'booked') up.started = null;
+    if (j.stage === 'ready') up.told = null;
     write('jobs/' + j.id, (r) => r.update(up));
   },
   delJob: async (d) => {
@@ -752,7 +863,7 @@ const FORMS = {
       const now = Date.now(), nid = newId('j'), loc = val('fLocSel') || null;
       Object.assign(job, {
         stage: 'booked', stageAt: now, created: now, bookedBy: S.me, loc, photo: job.photo || null,
-        steps: { service: { to: null }, wash: { to: null }, detail: { to: null } }, started: null,
+        steps: { service: { to: null }, wash: { to: null }, detail: { to: null } }, started: null, told: null,
         keyOut: null, keyLog: {}, moves: loc ? { [newId('m')]: { from: null, to: loc, by: S.me, at: now, why: 'Booked in' } } : {},
       });
       if (await write('jobs/' + nid, (r) => r.set(job))) { S.draft = null; toast(`${job.rego} booked in`); go('car-' + nid); return; }
@@ -767,6 +878,10 @@ const FORMS = {
     if (await write('jobs/' + j.id, (r) => r.update({ loc: to, moves: { [newId('m')]: { from: j.loc || null, to, by: S.me, at: Date.now(), why } } }))) {
       $('#mvNote').value = ''; $('#mvNote').blur(); toast(`Moved to ${to}`);
     }
+  },
+  settings: async () => {
+    const data = { dealer: $('#setDealer').value.trim(), extra: $('#setExtra').value.trim() };
+    if (await write('config/settings', (r) => r.set(data))) toast('Message saved');
   },
   addStaff: async () => {
     const name = $('#sName').value.trim(), role = $('#sRole').value; if (!name) return;
@@ -800,7 +915,7 @@ async function connect() {
   const fail = (e) => { clearTimeout(timer); S.err = e?.code || 'error'; S.jobsLoaded = S.staffLoaded = true; render(); };
   db.collection('jobs').onSnapshot((snap) => {
     const next = {}; snap.docs.forEach((d) => (next[d.id] = { id: d.id, ...d.data() })); S.jobs = next;
-    if (!snap.metadata.fromCache) { S.jobsLoaded = true; S.slow = false; clearTimeout(timer); }
+    if (!snap.metadata.fromCache) { S.jobsLoaded = true; S.slow = false; clearTimeout(timer); checkReady(); }
     refresh();
   }, fail);
   db.collection('staff').onSnapshot((snap) => {
@@ -808,6 +923,7 @@ async function connect() {
     if (!snap.metadata.fromCache) S.staffLoaded = true;
     refresh();
   }, fail);
+  db.doc('config/settings').onSnapshot((snap) => { S.settings = snap.exists ? snap.data() : {}; refresh(); }, () => {});
 }
 
 function start(saved) {
