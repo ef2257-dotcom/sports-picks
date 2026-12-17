@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Log in · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4">
+  <!-- Login: pick your name, type your 4-digit PIN on the keypad. -->
+  <main class="w-full max-w-sm bg-white rounded-2xl shadow-xl p-6">
+    <h1 class="text-2xl font-bold text-center">Yard Manager</h1>
+    <p class="text-center text-slate-500 mb-6">Staff login</p>
+
+    <label class="block text-sm font-medium mb-1" for="staff">Your name</label>
+    <select id="staff" class="w-full rounded-lg border border-slate-300 p-3 text-lg mb-4">
+      <option value="">Choose your name…</option>
+    </select>
+
+    <label class="block text-sm font-medium mb-1">PIN</label>
+    <!-- 4 dots that fill in as digits are typed -->
+    <div id="dots" class="flex justify-center gap-4 my-3"></div>
+
+    <!-- Big on-screen keypad (also works with a real keyboard) -->
+    <div id="keypad" class="grid grid-cols-3 gap-3"></div>
+
+    <p id="error" class="text-red-600 text-center mt-4 min-h-[1.5rem]"></p>
+  </main>
+
+  <script>
+    let pin = '';
+    const staffSel = document.getElementById('staff');
+    const errorEl = document.getElementById('error');
+
+    // Remember the last person who logged in on this phone.
+    const lastId = localStorage.getItem('lastStaffId');
+
+    async function loadNames() {
+      const names = await api('/api/auth/staff-names');
+      staffSel.innerHTML += names
+        .map((s) => `<option value="${s.id}" ${String(s.id) === lastId ? 'selected' : ''}>${esc(s.name)}</option>`)
+        .join('');
+    }
+
+    function drawDots() {
+      document.getElementById('dots').innerHTML = [0, 1, 2, 3]
+        .map((i) => `<span class="w-4 h-4 rounded-full border-2 border-slate-700 ${i < pin.length ? 'bg-slate-700' : ''}"></span>`)
+        .join('');
+    }
+
+    function drawKeypad() {
+      const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫'];
+      document.getElementById('keypad').innerHTML = keys
+        .map((k) => `<button data-k="${k}" class="rounded-xl bg-slate-100 active:bg-slate-300 py-4 text-2xl font-semibold">${k}</button>`)
+        .join('');
+      document.querySelectorAll('#keypad button').forEach((b) => (b.onclick = () => press(b.dataset.k)));
+    }
+
+    function press(k) {
+      errorEl.textContent = '';
+      if (k === 'C') pin = '';
+      else if (k === '⌫') pin = pin.slice(0, -1);
+      else if (pin.length < 4) pin += k;
+      drawDots();
+      if (pin.length === 4) login();
+    }
+
+    async function login() {
+      if (!staffSel.value) {
+        errorEl.textContent = 'Choose your name first';
+        pin = '';
+        return drawDots();
+      }
+      try {
+        await api('/api/auth/login', { method: 'POST', body: { staffId: staffSel.value, pin } });
+        localStorage.setItem('lastStaffId', staffSel.value);
+        // Only follow "next" if it's a page on this site.
+        const next = qs('next');
+        location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+      } catch (e) {
+        errorEl.textContent = e.message;
+        pin = '';
+        drawDots();
+      }
+    }
+
+    // Physical keyboard support (handy on a PC).
+    document.addEventListener('keydown', (e) => {
+      if (e.target === staffSel) return;
+      if (/^\d$/.test(e.key)) press(e.key);
+      else if (e.key === 'Backspace') press('⌫');
+    });
+
+    drawDots();
+    drawKeypad();
+    loadNames();
+  </script>
+</body>
+</html>

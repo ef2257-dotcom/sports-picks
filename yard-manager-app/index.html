@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yard Manager</title>
+<meta name="claude:search" content="A phone-friendly service-car tracker for a Mercedes-Benz dealership. Staff book customer cars in, then move each one through service, wash and detail until it is ready for pickup and collected, while tracking customer keys on reusable QR key tags and logging every move. When a car is ready every open screen shows an alert, and staff copy a ready message and mark the customer as told. A dashboard flags cars running late, and a big-screen TV board shows every car's stage. Similar to a service workshop board, job tracker or key log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+  --g:#111418;--g2:light-dark(#2f5f9e,#7aa7e8);--lime:#d9dde2;--coral:#ff6f59;
+  --bg:light-dark(#f3f4f6,#0b0d10);--card:light-dark(#fff,#16191e);--ink:light-dark(#111418,#e9ecef);
+  --mut:light-dark(#5d646d,#9aa3ad);--line:light-dark(#dde1e6,#2a2f37);--soft:light-dark(#eceef1,#1d2128)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(26px,6vw,36px)}h2{font-size:19px;margin-bottom:10px}
+a{color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+textarea{min-height:80px;resize:vertical}
+label{display:block;font-size:14px;font-weight:600;color:var(--mut)}
+label input,label select,label textarea{margin-top:4px;color:var(--ink);font-weight:400}
+.wrap{max-width:1000px;margin:0 auto;padding:16px}
+header.top{background:var(--g);color:#fff}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:12px}
+header.top b{font-family:"Inter Tight";font-size:21px}
+.me{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--lime)}
+.me button{background:none;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:6px 10px;min-height:36px}
+.banner{background:var(--coral);color:#2a0c05;padding:10px 16px;font-weight:600;text-align:center}
+.banner.info{background:var(--lime);color:var(--g)}
+nav.tabs{position:fixed;inset:auto 0 0 0;z-index:30;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs a{flex:1;max-width:160px;text-align:center;padding:16px 4px;text-decoration:none;font-weight:600;font-size:14px;color:var(--mut);border-top:3px solid transparent}
+nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.btn{min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.pri{background:var(--g);border-color:var(--g);color:#fff}
+.btn.blue{background:var(--g2);border-color:var(--g2);color:light-dark(#fff,#0b0d10)}
+.btn.big{width:100%;min-height:64px;font-size:20px}
+.btn.warn{border-color:var(--coral);color:light-dark(#b3321d,#ff8a78)}
+.btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.mut{color:var(--mut)}.small{font-size:14px}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.badge{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--ink)}
+.badge.wait{background:var(--coral);color:#2a0c05;border-color:transparent}
+.badge.exp{background:var(--g2);color:#fff;border-color:transparent}
+.tvcard .badge{color:inherit;border-color:#ffffff55}
+.pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
+.st-booked{background:var(--soft);color:var(--ink)}
+.st-service{background:light-dark(#dce8f7,#22344d);color:light-dark(#1d4479,#b9d3f5)}
+.st-wash{background:light-dark(#d6eef2,#173a40);color:light-dark(#145963,#a9e1ea)}
+.st-detail{background:light-dark(#ebe3f6,#2f2440);color:light-dark(#4f2f7a,#d7c4f0)}
+.st-ready{background:var(--g2);color:light-dark(#fff,#0b0d10)}
+.st-collected{background:transparent;color:var(--mut);box-shadow:inset 0 0 0 1.5px var(--line)}
+.alert{color:light-dark(#b3321d,#ff8a78);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left}
+.tile b{display:block;font:700 clamp(26px,6vw,42px)/1 "Inter Tight"}
+.tile span{font-size:13px;color:var(--mut);font-weight:600}
+.hero{background:var(--g);color:#fff;padding:20px 0 24px}
+.hero p{color:var(--lime);margin:6px 0 0}
+.list{list-style:none;margin:0;padding:0}
+.carrow{display:flex;gap:12px;align-items:center;padding:12px;text-decoration:none;border-bottom:1px solid var(--line)}
+.list li:last-child .carrow{border-bottom:0}
+.thumb{width:56px;height:56px;border-radius:10px;flex:none;object-fit:cover;background:var(--soft);display:flex;align-items:center;justify-content:center;font:700 15px "Inter Tight";color:var(--mut);text-align:center;line-height:1.1}
+.grow{flex:1}
+.rego{font:700 18px "Inter Tight";letter-spacing:.04em}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 6px}
+.steps div{height:8px;border-radius:9px;background:var(--soft)}
+.steps div.on{background:var(--g2)}
+.steplabels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mut);text-align:center;line-height:1.2}
+.job{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.job:last-child{border-bottom:0}
+.dot{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--soft);color:var(--mut)}
+.dot.on{background:var(--g2);color:light-dark(#fff,#0b0d10)}
+.dot.now{box-shadow:0 0 0 3px var(--g2)}
+.job select{min-height:36px;padding:4px 8px;font-size:14px;width:auto;margin-top:4px}
+.photo{width:100%;max-height:300px;object-fit:cover;border-radius:14px 14px 0 0;display:block}
+.keybox{border-radius:14px;padding:16px;background:var(--soft)}
+.keybox.out{background:var(--lime);color:var(--g)}
+.keybox.over{background:var(--coral);color:#2a0c05}
+.keybox b{font:700 22px "Inter Tight"}
+.tl{list-style:none;margin:0;padding:0;border-left:3px solid var(--line);margin-left:6px}
+.tl li{position:relative;padding:0 0 14px 16px}
+.tl li::before{content:"";position:absolute;left:-8px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--g2)}
+.overlay{position:fixed;inset:0;z-index:50;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px}
+.dialog{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+.who{display:grid;gap:8px;margin-top:12px}
+.who button{text-align:left;min-height:56px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.who small{display:block;color:var(--mut)}
+#alerts{position:sticky;top:0;z-index:40}
+.ralert{background:var(--g2);color:light-dark(#fff,#0b0d10);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #0003}
+.ralert b{font:700 18px "Inter Tight"}.ralert .grow{min-width:180px}
+.ralert .btn{min-height:40px;background:#fff;color:#111418;border-color:#fff}
+body.tv .ralert{font-size:24px;padding:16px 28px}body.tv .ralert b{font-size:30px}
+.badge.appr{background:#f2b33d;color:#2a1a00;border-color:transparent}
+.apprbox{border-radius:14px;padding:16px;background:light-dark(#fdf1d8,#3a2c0c);margin-top:12px}
+.readybox{border-radius:14px;padding:16px;background:light-dark(#e3edf9,#1c2a3d)}
+.readybox textarea{min-height:70px;margin:8px 0;font-size:15px}
+.tvcard.new{box-shadow:0 0 0 4px var(--lime)}
+.tvcard .call{color:var(--lime);font-weight:600}
+@media(prefers-reduced-motion:no-preference){.tvcard.new{animation:pulse 1.2s ease-in-out 6}@keyframes pulse{50%{box-shadow:0 0 0 10px #d9dde200}}}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;max-width:90vw}
+#toast.err{background:var(--coral);color:#2a0c05}
+.empty{text-align:center;color:var(--mut);padding:28px 8px}
+/* TV mode: big board for the office screen */
+body.tv{padding:0;background:#0b0d10;color:#fff}
+body.tv header.top,body.tv nav.tabs{display:none}
+.tvh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:20px 28px 8px}
+.tvh h1{font-size:44px}.tvh .clock{font:700 44px "Inter Tight";color:var(--lime)}
+.tvsub{display:flex;gap:28px;padding:0 28px 14px;color:var(--lime);font-size:20px;flex-wrap:wrap}
+.tvsub b{font:700 28px "Inter Tight";color:#fff;margin-right:6px}
+.tvcols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;padding:0 28px 28px}
+.tvcol h2{font-size:22px;color:var(--lime);border-bottom:3px solid #ffffff33;padding-bottom:8px}
+.tvcard{background:#1a1e24;border-radius:12px;padding:12px 14px;margin-top:10px}
+.tvcard .rego{font-size:24px}.tvcard div{font-size:17px}
+.tvcard.late{background:var(--coral);color:#2a0c05}
+.tvexit{position:fixed;right:12px;bottom:12px;opacity:.6;background:#1a1e24;color:#fff;border-color:#ffffff33}
+@media(max-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2.keep{grid-template-columns:1fr}}
+@media(max-width:1100px){.tvcols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){.steps div{transition:background .3s}}
+</style>
+<!-- QR code generator (for key tags) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap"><b>Yard Manager</b><div class="me" id="me"></div></div></header>
+<div id="banner"></div>
+<div id="alerts" aria-live="assertive"></div>
+<main id="view"><div class="wrap"><p class="mut">Loading the yard…</p></div></main>
+<nav class="tabs" id="tabs"></nav>
+<div id="toast" role="status"></div>
+<div id="modal"></div>
+
+<script>
+{
+/* =========================================================================
+   Yard Manager — service cars.
+   Every customer car goes: Booked in -> In service -> Wash -> Detail ->
+   Ready for pickup -> Collected. Data is shared live between phones.
+
+   Collections in the page's database:
+     staff/{id}  { name, role, active }
+     jobs/{id}   { rego, make, model, colour, vin, customer, phone, jobNo,
+                   due, notes, tag, photo, stage, stageAt, created, bookedBy,
+                   loc, started:{by,at},
+                   steps:{ service|wash|detail|collected: { to, by, at } },
+                   moves:{ id:{ from, to, by, at, why } },
+                   told:{ by, at } | null,   (customer told the car is ready)
+                   svcType: one of SVC_TYPES ids, payer: one of PAYERS ids,
+                   waiting: true when the customer is waiting at the dealership,
+                   approval:{ by, at, note } | null (extra work waiting on the customer), apprLog:{ id:{ act ask|yes|no, by, at, note } },
+                   qcFail:{ by, at, note, to } | null (sent back by quality check, cleared on pass), qcLog:{ id:{ by, at, note, to } },
+                   keyOut:{ by, at } | null, keyBox: one of KEY_BOXES (where the keys are when not out),
+                   keyLog:{ id:{ act, by, at, box } } }
+     config/settings { dealer, extra }   (wording of the ready message)
+   Times are milliseconds (Date.now()). "to"/"by" are staff ids.
+   ========================================================================= */
+
+// ---- Stages, in order. "step" is the job that finishes the stage, and
+//      "loc" is where the car goes next (the move is logged). -------------
+const STAGES = [
+  { id: 'booked', label: 'Booked in', short: 'Booked', next: 'Start service', loc: 'Workshop' },
+  { id: 'service', label: 'In service', short: 'Service', next: 'Service done', step: 'service', loc: 'Wash Bay' },
+  { id: 'wash', label: 'Wash', short: 'Wash', next: 'Wash done', step: 'wash', loc: 'Detail Bay' },
+  { id: 'detail', label: 'Detail', short: 'Detail', next: 'Detail done', step: 'detail', loc: 'Customer Pickup' },
+  { id: 'qc', label: 'Quality check', short: 'QC', next: 'Passed quality check', step: 'qc' },
+  { id: 'ready', label: 'Ready for pickup', short: 'Ready', next: 'Customer collected', step: 'collected' },
+  { id: 'collected', label: 'Collected', short: 'Collected' },
+];
+const STEP_NAMES = { service: 'Service', wash: 'Wash', detail: 'Detail', qc: 'Quality check' };
+const APPROVAL_SLOW = 30 * 60000;   // waiting on a customer's approval longer than this is flagged
+const stageIdx = (id) => Math.max(0, STAGES.findIndex((s) => s.id === id));
+const stageOf = (id) => STAGES[stageIdx(id)];
+const ROLES = { admin: 'Manager', advisor: 'Service advisor', tech: 'Technician', yard: 'Wash / detail' };
+// What the car is in for, and who pays. Express cars get a 90-minute pickup time.
+const SVC_TYPES = [['A', 'Service A'], ['B', 'Service B'], ['express', 'Express service'], ['repair', 'Repair'], ['warranty', 'Warranty work'], ['recall', 'Recall']];
+const PAYERS = [['customer', 'Customer pays'], ['warranty', 'Warranty'], ['plan', 'Service plan'], ['internal', 'Internal']];
+const EXPRESS_MIN = 90;
+const nameOf = (list, id) => (list.find((x) => x[0] === id) || [])[1] || '';
+/** Small coloured labels: customer waiting, service type, who pays. */
+function badges(j) {
+  const b = [];
+  if (j.waiting && isOpen(j)) b.push('<span class="badge wait">Customer waiting</span>');
+  if (j.approval) b.push(`<span class="badge appr">Waiting on approval${apprSlow(j) ? ' · ' + dur(Date.now() - j.approval.at) : ''}</span>`);
+  if (j.qcFail && notReady(j) && j.stage !== 'qc') b.push('<span class="badge wait">Redo: failed QC</span>');
+  if (j.svcType) b.push(`<span class="badge ${j.svcType === 'express' ? 'exp' : ''}">${esc(nameOf(SVC_TYPES, j.svcType))}</span>`);
+  if (j.payer && j.payer !== 'customer' && !(j.payer === 'warranty' && ['warranty', 'recall'].includes(j.svcType))) b.push(`<span class="badge">${esc(nameOf(PAYERS, j.payer))}</span>`);   // "Customer pays" is the usual case, so only the others get a label
+  return b.length ? `<div class="badges">${b.join('')}</div>` : '';
+}
+
+// The three key boxes. Keys are either in one of these or with a person.
+const KEY_BOXES = ['Service drop-off', 'Basement', 'Workshop'];
+const boxName = (j) => (j.keyBox ? `${j.keyBox} key box` : 'a key box');
+const LOCS = ['Service Drop-off', 'Workshop', 'Wash Bay', 'Detail Bay', 'Customer Pickup', 'Back Lot', 'Out on Road Test'];
+const REASONS = ['Service', 'Road test', 'Wash', 'Detail', 'Ready for pickup', 'Parking', 'Other'];
+const TAG_COUNT = 60;           // numbered key tags 1..60
+const KEY_LIMIT = 2 * 3600e3;   // keys out longer than 2 hours are flagged
+const SOON = 3600e3;            // "due soon" = pickup within 1 hour
+// Model names for the booking form's suggestions (typing any other model still works).
+// Current models first, then older ones that still come in for service.
+const MODELS = [
+  // Hatch, sedan, coupé, wagon
+  'A 180 Hatch', 'A 200 Hatch', 'A 250 Hatch', 'A 200 Sedan', 'A 250 Sedan', 'AMG A 35', 'AMG A 45 S',
+  'B 180', 'B 200', 'B 250',
+  'CLA 200', 'CLA 250', 'CLA 200 Shooting Brake', 'CLA 250+ (electric)', 'AMG CLA 35', 'AMG CLA 45 S',
+  'C 200 Sedan', 'C 300 Sedan', 'C 350e Sedan', 'C 200 Estate', 'C 300 Estate', 'AMG C 43', 'AMG C 63 S E PERFORMANCE',
+  'CLE 200 Coupé', 'CLE 300 Coupé', 'CLE 200 Cabriolet', 'CLE 300 Cabriolet', 'AMG CLE 53',
+  'E 200 Sedan', 'E 300 Sedan', 'E 350e Sedan', 'E 300 Estate', 'E 450 All-Terrain', 'AMG E 53',
+  'CLS 350', 'CLS 450', 'AMG CLS 53',
+  'S 450', 'S 450 L', 'S 580 L', 'S 580e', 'AMG S 63 E PERFORMANCE', 'Mercedes-Maybach S 580', 'Mercedes-Maybach S 680',
+  // SUVs
+  'GLA 200', 'GLA 250', 'AMG GLA 35', 'AMG GLA 45 S',
+  'GLB 200', 'GLB 250', 'AMG GLB 35',
+  'GLC 200', 'GLC 300', 'GLC 300 4MATIC', 'GLC 300e', 'GLC 220d', 'GLC 300 Coupé', 'AMG GLC 43', 'AMG GLC 63 S E PERFORMANCE',
+  'GLE 300d', 'GLE 450d', 'GLE 450 4MATIC', 'GLE 400e', 'GLE 450 Coupé', 'AMG GLE 53', 'AMG GLE 63 S',
+  'GLS 450d', 'GLS 450', 'AMG GLS 63', 'Mercedes-Maybach GLS 600',
+  'G 450d', 'G 500', 'G 580 (electric)', 'AMG G 63',
+  // Electric (EQ)
+  'EQA 250', 'EQA 250+', 'EQA 350', 'EQB 250+', 'EQB 300 4MATIC', 'EQB 350',
+  'EQC 400', 'EQE 300 Sedan', 'EQE 350+ Sedan', 'AMG EQE 53', 'EQE 300 SUV', 'EQE 350+ SUV', 'EQE 500 SUV',
+  'EQS 450+', 'EQS 580', 'AMG EQS 53', 'EQS 450 SUV', 'EQS 580 SUV', 'Mercedes-Maybach EQS 680 SUV',
+  // Sports cars
+  'SL 43', 'AMG SL 55', 'AMG SL 63', 'AMG GT 43 Coupé', 'AMG GT 53 4-Door', 'AMG GT 63 4-Door', 'AMG GT 55 Coupé', 'AMG GT 63 Coupé', 'SLC 200', 'SLC 300', 'SLK 200',
+  // Vans and ute
+  'Vito 116 CDI', 'Vito 119 CDI', 'eVito', 'V 250 d', 'V 300 d', 'EQV 300', 'Valente',
+  'Sprinter 315 CDI', 'Sprinter 316 CDI', 'Sprinter 319 CDI', 'Sprinter 419 CDI', 'Sprinter 519 CDI', 'eSprinter', 'X-Class X 250d', 'X-Class X 350d',
+  // Older models still serviced
+  'ML 250 BlueTEC', 'ML 350', 'GL 350', 'GLK 250', 'R 350', 'CL 500', 'SLS AMG', 'Viano',
+];
+// The page's own claude.ai link: key tag N opens APP_URL#tag-N.
+const APP_URL = 'https://claude.ai/artifact/JjjRA3WfE5wNRwHg7YSSSi';
+
+// ---- App state ------------------------------------------------------------
+const S = {
+  jobs: {}, staff: {}, jobsLoaded: false, staffLoaded: false,
+  me: null, admin: false, canWrite: true, offline: false, slow: false, err: '',
+  ui: { q: '', stage: 'active', loc: '' }, draft: null, pending: false,
+  settings: {}, readySeen: null, alerts: [], fresh: {},
+};
+let db = null, user = null, assets = null, downloads = null;
+
+// ---- Small helpers ----------------------------------------------------------
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const newId = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const staffName = (id) => (id && S.staff[id] ? S.staff[id].name : 'Someone');
+const stagePill = (j) => `<span class="pill st-${esc(stageOf(j.stage).id)}">${esc(stageOf(j.stage).label)}</span>`;
+const fmt = (ms) => ms ? new Date(ms).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const dueText = (ms) => ms ? (sameDay(ms, Date.now()) ? 'today ' + clock(ms) : fmt(ms)) : 'no time set';
+function dur(ms) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h ${m % 60} min`;
+  const d = Math.floor(h / 24);
+  return `${d} day${d === 1 ? '' : 's'}`;
+}
+const carName = (j) => `${j.make || ''} ${j.model || ''}`.trim();
+const isOpen = (j) => j.stage !== 'collected';
+const notReady = (j) => ['booked', 'service', 'wash', 'detail', 'qc'].includes(j.stage);
+const isLate = (j) => notReady(j) && j.due && Date.now() > j.due;
+const isSoon = (j) => notReady(j) && j.due && !isLate(j) && j.due - Date.now() < SOON;
+const apprSlow = (j) => j.approval && Date.now() - j.approval.at > APPROVAL_SLOW;
+const keyOver = (j) => j.keyOut && Date.now() - j.keyOut.at > KEY_LIMIT;
+// Cars with a customer waiting come first, then by pickup time.
+const byPriority = (a, b) => (!!b.waiting - !!a.waiting) || (a.due || 9e15) - (b.due || 9e15);
+const jobsArr = () => Object.values(S.jobs).sort(byPriority);
+const collectedToday = () => Object.values(S.jobs).filter((j) => j.stage === 'collected' && sameDay(j.stageAt, Date.now())).length;
+const activeStaff = () => Object.entries(S.staff).map(([id, s]) => ({ id, ...s })).filter((s) => s.active !== false).sort((a, b) => a.name.localeCompare(b.name));
+const tagJob = (n) => Object.values(S.jobs).find((j) => isOpen(j) && j.tag === n);
+const freeTags = (keep) => Array.from({ length: TAG_COUNT }, (_, i) => i + 1).filter((n) => n === keep || !tagJob(n));
+function dueNote(j) {
+  if (!j.due || !notReady(j)) return '';
+  if (isLate(j)) return `<span class="alert">Late: was due ${dueText(j.due)}</span>`;
+  if (isSoon(j)) return `<span class="alert">Due ${clock(j.due)}</span>`;
+  return `<span>Due ${dueText(j.due)}</span>`;
+}
+function qrSvg(text) {
+  if (!text || typeof qrcode !== 'function') return '';
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+}
+function toast(msg, err) {
+  if (err) saveMsg(msg, true);   // also show problems under the Save button
+  const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3000);
+}
+/** The "your car is ready" text for a customer. */
+function readyMsg(j) {
+  const first = (j.customer || '').trim().split(/\s+/)[0];
+  const dealer = (S.settings.dealer || '').trim();
+  return `Hi${first ? ' ' + first : ''}, your ${j.model || 'car'} (${j.rego}) is ready to collect${dealer ? ' from ' + dealer : ''}. ${(S.settings.extra || '').trim()}`.trim();
+}
+/** Short two-tone chime. Browsers only allow sound after someone has tapped
+ *  the page once, so the audio is unlocked on the first tap. */
+let audio = null;
+addEventListener('pointerdown', () => {
+  try { audio = audio || new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch {}
+}, { once: false, passive: true });
+function chime() {
+  if (!audio || audio.state !== 'running') return;
+  [880, 1175].forEach((f, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.25;
+    o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.start(t); o.stop(t + 0.65);
+  });
+}
+/** Banner at the top of every open screen when a car becomes ready. */
+function renderAlerts() {
+  $('#alerts').innerHTML = S.alerts.map((id) => {
+    const j = S.jobs[id]; if (!j || j.stage !== 'ready') return '';
+    return `<div class="ralert"><div class="grow"><b>${esc(j.rego)} is ready for pickup</b>
+      <div class="small">${esc(carName(j))}${j.customer ? ' · ' + esc(j.customer) : ''}${j.phone ? ' · ' + esc(j.phone) : ''}</div></div>
+      ${route().v === 'tv' ? '' : `<a class="btn sm" href="#car-${esc(j.id)}" data-act="dismiss" data-job="${esc(j.id)}" data-open="1">Open</a>`}
+      <button class="btn sm" data-act="dismiss" data-job="${esc(j.id)}">Dismiss</button></div>`;
+  }).join('');
+}
+/** Called on every update: spot cars that have just become ready. */
+function checkReady() {
+  const ready = Object.values(S.jobs).filter((j) => j.stage === 'ready').map((j) => j.id);
+  if (!S.readySeen) { S.readySeen = new Set(ready); return; }   // first load: nothing is "new"
+  const fresh = ready.filter((id) => !S.readySeen.has(id));
+  S.readySeen = new Set(ready);
+  S.alerts = S.alerts.filter((id) => ready.includes(id));
+  if (!fresh.length) return renderAlerts();
+  fresh.forEach((id) => {
+    S.fresh[id] = Date.now();
+    // The person who just passed the quality check doesn't need telling.
+    if ((S.jobs[id].steps?.qc?.by || S.jobs[id].steps?.detail?.by) !== S.me || route().v === 'tv') S.alerts.unshift(id);
+  });
+  renderAlerts(); chime();
+  if (route().v === 'tv') setTimeout(() => { S.alerts = S.alerts.filter((x) => !fresh.includes(x)); renderAlerts(); }, 120000);
+}
+
+/** In-page dialog asking for a note, and optionally one of several choices. Resolves {choice, note} or null. */
+function askNote(text, { placeholder = '', okLabel = 'Save', choices = null, need = false } = {}) {
+  return new Promise((res) => {
+    $('#modal').innerHTML = `<div class="overlay"><div class="dialog"><p style="margin-top:0;font-weight:600">${esc(text)}</p>
+      ${choices ? `<label>Send it back to<select id="askChoice">${choices.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>` : ''}
+      <label style="margin-top:10px">Note${need ? '' : ' (optional)'}<textarea id="askText" placeholder="${esc(placeholder)}"></textarea></label>
+      <p class="alert" id="askErr"></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="askNo">Cancel</button>
+      <button type="button" class="btn pri" id="askYes">${esc(okLabel)}</button></div></div></div>`;
+    const done = (v) => { $('#modal').innerHTML = ''; res(v); };
+    $('#askNo').onclick = () => done(null);
+    $('#askYes').onclick = () => {
+      const note = $('#askText').value.trim();
+      if (need && !note) { $('#askErr').textContent = 'Please add a short note'; return; }
+      done({ choice: choices ? $('#askChoice').value : null, note });
+    };
+    setTimeout(() => $('#askText')?.focus(), 50);
+  });
+}
+
+/** In-page yes/no dialog (the page can't use confirm()). */
+function ask(text, okLabel = 'Yes') {
+  return new Promise((res) => {
+    $('#modal').innerHTML = `<div class="overlay"><div class="dialog"><p style="margin-top:0">${esc(text)}</p>
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="askNo">Cancel</button>
+      <button class="btn pri" id="askYes">${esc(okLabel)}</button></div></div></div>`;
+    const done = (v) => { $('#modal').innerHTML = ''; res(v); };
+    $('#askNo').onclick = () => done(false); $('#askYes').onclick = () => done(true);
+  });
+}
+
+// ---- Saving: one write at a time per document, with friendly errors -----
+const queues = {};
+function write(path, op) {
+  if (!db) { toast('Not connected to the shared data', true); return Promise.resolve(false); }
+  if (!S.canWrite) { toast('View only: ask the manager for Contributor access', true); return Promise.resolve(false); }
+  const run = () => op(db.doc(path)).then(() => true).catch((e) => {
+    console.error('Save failed', path, e);
+    toast(e && e.code === 'quota_exceeded' ? 'Storage is full: clear old collected cars in Admin' : 'Could not save: ' + (e?.message || 'try again'), true);
+    return false;
+  });
+  queues[path] = (queues[path] || Promise.resolve()).then(run);
+  return queues[path];
+}
+/** Everything that records "who did it" needs the person picked first. */
+function needMe() { if (S.me && S.staff[S.me] && S.staff[S.me].active !== false) return true; toast('Pick your name first', true); renderPicker(true); return false; }
+
+// ---- Routing (#home, #cars, #car-ID, #edit-ID, #add, #keys, #tag-N, #tv, #admin)
+function route() {
+  const h = location.hash.slice(1) || 'home';
+  const i = h.indexOf('-');
+  return i < 0 ? { v: h, id: '' } : { v: h.slice(0, i), id: h.slice(i + 1) };
+}
+const go = (h) => { location.hash = h; };
+
+// =========================================================================
+// Rendering
+// =========================================================================
+function render() {
+  S.pending = false;
+  const { v, id } = route();
+  document.body.classList.toggle('tv', v === 'tv');
+  renderMe(); renderTabs(v); renderBanner();
+  $('#view').innerHTML = (VIEWS[v] || VIEWS.home)(id);
+  if (v === 'add' || v === 'edit') restoreDraft(v + id);
+  renderPicker();
+}
+/** Re-render on live data, but never while someone is typing in a field. */
+function refresh() {
+  const a = document.activeElement;
+  if (a && a.closest('#view') && a.matches('input,select,textarea')) {
+    if (route().v === 'cars' && $('#list')) updateList();
+    S.pending = true; renderPicker(); return;
+  }
+  render();
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  const a = document.activeElement;
+  if (S.pending && !(a && a.closest('#view') && a.matches('input,select,textarea'))) render();
+}, 0));
+
+function renderMe() {
+  const me = S.staff[S.me];
+  $('#me').innerHTML = me ? `<span>${esc(me.name)}</span><button data-act="pickMe">Change</button>` : `<button data-act="pickMe">Who are you?</button>`;
+}
+function renderTabs(v) {
+  const tabs = [['home', 'Home'], ['cars', 'Cars'], ['keys', 'Keys'], ['add', 'Book in']];
+  if (S.admin) tabs.push(['admin', 'Admin']);
+  const cur = { car: 'cars', edit: 'cars', tag: 'keys' }[v] || v;
+  $('#tabs').innerHTML = tabs.map(([h, l]) => `<a href="#${h}" class="${cur === h ? 'on' : ''}">${l}</a>`).join('');
+}
+function renderBanner() {
+  let b = '';
+  if (S.offline) b = `<div class="banner">Shared data isn't available here. Open this page from its Claude link to use it.</div>`;
+  else if (S.err) b = `<div class="banner">Lost the connection to the shared data. Reload the page to reconnect.</div>`;
+  else if (S.slow) b = `<div class="banner info">Can't reach the shared data yet. What you see may be out of date.</div>`;
+  else if (!S.canWrite) b = `<div class="banner info">View only. Ask the manager to share this page with you as a Contributor.</div>`;
+  $('#banner').innerHTML = b;
+}
+/** "Who are you?" picker: shown until this phone knows who is using it. */
+function renderPicker(force) {
+  const { v } = route();
+  const need = force || (S.staffLoaded && v !== 'tv' && !(S.me && S.staff[S.me] && S.staff[S.me].active !== false));
+  if (!need) { if ($('#modal .who')) $('#modal').innerHTML = ''; return; }
+  if ($('#modal .dialog') && !$('#modal .who')) return; // another dialog is open
+  const list = activeStaff();
+  $('#modal').innerHTML = `<div class="overlay"><div class="dialog">
+    <h2>Who are you?</h2><p class="mut small" style="margin:0">Pick your name. This phone remembers it, and what you do is recorded under your name.</p>
+    <div class="who">${list.length ? list.map((s) => `<button data-act="setMe" data-id="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc(ROLES[s.role] || s.role)}</small></button>`).join('')
+      : `<p class="mut">No staff yet.${S.admin ? ' Add people in Admin.' : ' Ask the manager to add you.'}</p>`}</div>
+    ${S.admin && !list.length ? `<button class="btn pri" data-act="closeModal" data-go="admin" style="margin-top:12px">Go to Admin</button>` : ''}
+    ${S.me && S.staff[S.me] ? `<button class="btn" data-act="closeModal" style="margin-top:12px;width:100%">Cancel</button>` : ''}
+  </div></div>`;
+}
+
+const VIEWS = {};
+
+// ---- Home / dashboard -----------------------------------------------------
+/** One row linking to a car, used on several lists. */
+function jobRow(j, extra) {
+  return `<li><a class="carrow" href="#car-${esc(j.id)}">
+    ${j.photo?.url ? `<img class="thumb" src="${esc(j.photo.url)}" alt="">` : `<div class="thumb">${j.tag ? 'Tag<br>' + esc(j.tag) : ''}</div>`}
+    <div class="grow">
+      <div class="row" style="justify-content:space-between"><span class="rego">${esc(j.rego)}</span>${stagePill(j)}</div>
+      <div style="font-weight:600">${esc(carName(j))}${j.customer ? ` <span class="mut small">· ${esc(j.customer)}</span>` : ''}</div>
+      ${badges(j)}
+      <div class="small">${extra ?? [dueNote(j), esc(j.loc || '')].filter(Boolean).join(' · ')}</div>
+    </div></a></li>`;
+}
+VIEWS.home = () => {
+  const jobs = jobsArr(), open = jobs.filter(isOpen);
+  const count = (id) => id === 'collected' ? collectedToday() : jobs.filter((j) => j.stage === id).length;
+  const late = open.filter(isLate), soon = open.filter(isSoon);
+  const appr = open.filter((j) => j.approval).sort((a, b) => a.approval.at - b.approval.at);
+  const ready = open.filter((j) => j.stage === 'ready');
+  const toCall = ready.filter((j) => !j.told).sort((a, b) => (!!b.waiting - !!a.waiting) || a.stageAt - b.stageAt), told = ready.filter((j) => j.told);
+  const keys = open.filter((j) => j.keyOut).sort((a, b) => a.keyOut.at - b.keyOut.at);
+  // My tasks: steps assigned to me that aren't done yet, on cars still in
+  const mine = [];
+  open.forEach((j) => Object.keys(STEP_NAMES).forEach((k) => {
+    const st = j.steps?.[k];
+    if (st && st.to === S.me && !st.at) mine.push({ j, k, now: stageOf(j.stage).step === k || (k === 'service' && j.stage === 'booked') });
+  }));
+  mine.sort((a, b) => b.now - a.now || byPriority(a.j, b.j));
+  return `
+  <section class="hero"><div class="wrap">
+    <h1>${toCall.length ? `${toCall.length} car${toCall.length === 1 ? ' is' : 's are'} ready: customer${toCall.length === 1 ? '' : 's'} not told yet` : late.length ? `${late.length} car${late.length === 1 ? '' : 's'} running late` : soon.length ? `${soon.length} car${soon.length === 1 ? '' : 's'} due in the next hour` : 'Everything is on time'}</h1>
+    <p>${open.length} car${open.length === 1 ? '' : 's'} in · ${ready.length} ready for pickup${appr.length ? ` · ${appr.length} waiting on approval` : ''} · ${keys.length} key set${keys.length === 1 ? '' : 's'} out</p>
+  </div></section>
+  <div class="wrap">
+    <div class="tiles">${STAGES.map((s) => `<button class="tile" data-act="filterStage" data-s="${s.id}"><b>${count(s.id)}</b><span>${s.label}${s.id === 'collected' ? ' today' : ''}</span></button>`).join('')}</div>
+    <div class="grid2 keep">
+      <div>
+        ${appr.length ? `<section class="card"><h2>Waiting on customer approval</h2><ul class="list">${appr.map((j) => jobRow(j, `${apprSlow(j) ? '<span class="alert">' : ''}${dur(Date.now() - j.approval.at)} waiting${apprSlow(j) ? ': chase the customer</span>' : ''} · ${esc(j.approval.note || '')}`)).join('')}</ul></section>` : ''}
+        <section class="card"><h2>Running late or due soon</h2>
+          ${late.length + soon.length ? `<ul class="list">${[...late, ...soon].map((j) => jobRow(j)).join('')}</ul>` : '<p class="mut">No cars at risk of missing their pickup time.</p>'}
+        </section>
+        <section class="card"><h2>My tasks</h2>
+          ${!S.staff[S.me] ? '<p class="mut">Pick your name to see your tasks.</p>' : mine.length ? mine.map(({ j, k, now }) => `
+            <div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>${badges(j)}
+              <div class="small"><b>${STEP_NAMES[k]}</b> · ${now ? 'ready for you now' : `<span class="mut">waiting: car is at ${esc(stageOf(j.stage).label)}</span>`}${j.due ? ' · ' + dueNote(j) : ''}</div></div>
+              ${now ? `<button class="btn blue sm" data-act="advance" data-job="${esc(j.id)}">${esc(stageOf(j.stage).next)}</button>` : ''}</div>`).join('')
+          : '<p class="mut">Nothing assigned to you right now.</p>'}
+        </section>
+      </div>
+      <div>
+        <section class="card"><h2>Ready: call these customers</h2>
+          ${toCall.length ? toCall.map((j) => `<div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>${badges(j)}
+              <div class="small">${esc(j.customer || 'No name')}${j.phone ? ' · <b>' + esc(j.phone) + '</b>' : ''}</div>
+              <div class="small alert">Ready ${dur(Date.now() - j.stageAt)} ago, not told yet</div></div>
+              <div style="display:grid;gap:6px"><button class="btn sm" data-act="copyMsg" data-job="${esc(j.id)}">Copy message</button>
+              <button class="btn blue sm" data-act="told" data-job="${esc(j.id)}">Customer told</button></div></div>`).join('')
+            : '<p class="mut">Every customer with a ready car has been told.</p>'}
+        </section>
+        <section class="card"><h2>Told, waiting for pickup</h2>
+          ${told.length ? `<ul class="list">${told.map((j) => jobRow(j, `Told ${clock(j.told.at)} by ${esc(staffName(j.told.by))}${j.phone ? ' · ' + esc(j.phone) : ''}`)).join('')}</ul>` : '<p class="mut">None waiting.</p>'}
+        </section>
+        <section class="card"><h2>Keys out</h2>${keyList(keys)}</section>
+      </div>
+    </div>
+    <p class="small"><a href="#tv">Open the TV board for the office screen</a></p>
+  </div>`;
+};
+function keyList(jobs) {
+  if (!jobs.length) return `<p class="mut">All keys are in.</p>`;
+  return `<ul class="list">${jobs.map((j) => jobRow(j, `${esc(staffName(j.keyOut.by))} since ${clock(j.keyOut.at)} ·
+    <span class="${keyOver(j) ? 'alert' : ''}">${dur(Date.now() - j.keyOut.at)}${keyOver(j) ? ' (over 2 h)' : ''}</span>${j.tag ? ' · Tag ' + esc(j.tag) : ''}`)).join('')}</ul>`;
+}
+
+// ---- Cars list ----------------------------------------------------------------
+function filtered() {
+  const { q, stage, loc } = S.ui;
+  const t = q.trim().toLowerCase();
+  return jobsArr().filter((j) =>
+    (!t || [j.rego, j.customer, j.jobNo, j.make, j.model, j.vin, j.phone, j.tag ? 'tag ' + j.tag : ''].some((f) => String(f || '').toLowerCase().includes(t))) &&
+    (stage === 'active' ? isOpen(j) : !stage || j.stage === stage) && (!loc || j.loc === loc));
+}
+function listHTML() {
+  const jobs = filtered();
+  if (!S.jobsLoaded && !jobs.length) return `<li class="empty">Loading cars…</li>`;
+  if (!jobs.length) return `<li class="empty">${Object.keys(S.jobs).length ? 'No cars match.' : 'No cars in yet. Tap "Book in" when the first one arrives.'}</li>`;
+  return jobs.map((j) => jobRow(j)).join('');
+}
+function updateList() { $('#list').innerHTML = listHTML(); $('#count').textContent = `${filtered().length} cars`; }
+VIEWS.cars = () => {
+  const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  return `<div class="wrap">
+    <div class="card">
+      <input id="q" type="search" placeholder="Search rego, customer, job no, model, tag" value="${esc(S.ui.q)}" aria-label="Search cars">
+      <div class="grid2" style="margin-top:8px">
+        <select id="fStage" data-chg="filter" aria-label="Stage">${opt('active', 'All cars in now', S.ui.stage)}${STAGES.map((s) => opt(s.id, s.label, S.ui.stage)).join('')}${opt('', 'Everything', S.ui.stage)}</select>
+        <select id="fLoc" data-chg="filter" aria-label="Location">${opt('', 'All locations', S.ui.loc)}${LOCS.map((l) => opt(l, l, S.ui.loc)).join('')}</select>
+      </div>
+    </div>
+    <p class="small mut" id="count">${filtered().length} cars</p>
+    <ul class="list card" style="padding:0" id="list">${listHTML()}</ul>
+  </div>`;
+};
+
+// ---- One car ----------------------------------------------------------------
+VIEWS.car = (id) => {
+  const j = S.jobs[id];
+  if (!j) return `<div class="wrap"><p class="empty">${S.jobsLoaded ? 'Car not found.' : 'Loading…'}</p><a href="#cars">Back to cars</a></div>`;
+  const si = stageIdx(j.stage), st = STAGES[si], staff = activeStaff();
+  // History: booking, moves, finished steps and key events, newest first
+  const hist = [
+    { at: j.created, t: 'Booked in', d: esc(staffName(j.bookedBy)) },
+    ...(j.started?.at ? [{ at: j.started.at, t: 'Service started', d: esc(staffName(j.started.by)) }] : []),
+    ...Object.values(j.apprLog || {}).map((a) => ({ at: a.at, t: { ask: 'Waiting on customer approval', yes: 'Customer approved extra work', no: 'Customer declined extra work' }[a.act] || 'Approval', d: `${esc(a.note || '')}${a.note ? ' · ' : ''}${esc(staffName(a.by))}` })),
+    ...Object.values(j.qcLog || {}).map((q) => ({ at: q.at, t: `Failed quality check, back to ${esc(stageOf(q.to).label)}`, d: `${esc(q.note || '')} · ${esc(staffName(q.by))}` })),
+    ...(j.told?.at ? [{ at: j.told.at, t: 'Customer told the car is ready', d: esc(staffName(j.told.by)) }] : []),
+    ...Object.entries(j.steps || {}).filter(([, s]) => s && s.at).map(([k, s]) => ({ at: s.at, t: k === 'collected' ? 'Collected by customer' : `${STEP_NAMES[k]} done`, d: esc(staffName(s.by)) })),
+    ...Object.values(j.moves || {}).map((m) => ({ at: m.at, t: `Moved ${m.from ? esc(m.from) + ' → ' : 'to '}${esc(m.to || '—')}`, d: `${esc(m.why || '')}${m.why ? ' · ' : ''}${esc(staffName(m.by))}` })),
+    ...Object.values(j.keyLog || {}).map((k) => ({ at: k.at, t: { take: 'Keys taken', return: k.box ? `Keys put in ${esc(k.box)} key box` : 'Keys returned', customer: 'Keys handed to customer', box: `Keys noted in ${esc(k.box || '')} key box` }[k.act] || 'Keys', d: esc(staffName(k.by)) })),
+  ].sort((a, b) => b.at - a.at);
+
+  return `<div class="wrap">
+    <p><a href="#cars">Back to cars</a></p>
+    <section class="card" style="padding:0">
+      ${j.photo?.url ? `<img class="photo" src="${esc(j.photo.url)}" alt="Check-in photo of ${esc(j.rego)}">` : ''}
+      <div style="padding:16px">
+        <div class="row" style="justify-content:space-between"><span class="rego" style="font-size:24px">${esc(j.rego)}</span>${stagePill(j)}</div>
+        <h1>${esc(carName(j))}</h1>
+        ${badges(j)}
+        ${isOpen(j) ? `<button class="btn sm" style="margin-top:8px" data-act="toggleWait" data-job="${esc(j.id)}">${j.waiting ? 'Customer has left (not waiting)' : 'Customer is waiting here'}</button>` : ''}
+        <p style="margin:4px 0 0">${dueNote(j) || (j.stage === 'ready' ? 'Ready since ' + fmt(j.stageAt) : j.stage === 'collected' ? 'Collected ' + fmt(j.stageAt) : '')}</p>
+        <p class="mut" style="margin:2px 0 12px">${esc(j.loc || (j.stage === 'collected' ? 'With the customer' : 'No location'))}${j.tag ? ` · Key tag ${esc(j.tag)}` : ''}</p>
+        <div class="grid2 small">
+          <div><span class="mut">Customer</span><br>${esc(j.customer || '—')}</div>
+          <div><span class="mut">Phone</span><br>${esc(j.phone || '—')}</div>
+          <div><span class="mut">Job number</span><br>${esc(j.jobNo || '—')}</div>
+          <div><span class="mut">In for</span><br>${esc(nameOf(SVC_TYPES, j.svcType) || '—')}</div>
+          <div><span class="mut">Who pays</span><br>${esc(nameOf(PAYERS, j.payer) || '—')}</div>
+          <div><span class="mut">Pickup time</span><br>${j.due ? fmt(j.due) : '—'}</div>
+          <div><span class="mut">Colour</span><br>${esc(j.colour || '—')}</div>
+          <div><span class="mut">VIN</span><br><span style="overflow-wrap:anywhere">${esc(j.vin || '—')}</span></div>
+        </div>
+        ${j.notes ? `<p style="white-space:pre-wrap;margin:12px 0 0"><span class="mut small">Work requested</span><br>${esc(j.notes)}</p>` : ''}
+        <div class="row" style="margin-top:14px"><a class="btn" href="#edit-${esc(j.id)}">Edit details</a>
+        ${S.admin ? `<button class="btn warn" data-act="delJob" data-job="${esc(j.id)}">Delete</button>` : ''}</div>
+      </div>
+    </section>
+
+    <section class="card"><h2>Progress</h2>
+      <div class="steps">${STAGES.map((s, i) => `<div class="${i <= si ? 'on' : ''}"></div>`).join('')}</div>
+      <div class="steplabels">${STAGES.map((s) => `<span>${s.short}</span>`).join('')}</div>
+      ${st.next ? `<button class="btn blue big" style="margin-top:14px" data-act="advance" data-job="${esc(j.id)}">${st.next}</button>` : '<p class="mut">This car has been collected.</p>'}
+      ${j.stage === 'ready' ? `<div class="readybox" style="margin-top:12px">
+        ${j.told ? `<b>Customer told</b> <span class="small">by ${esc(staffName(j.told.by))} at ${clock(j.told.at)}</span>
+            <div><button class="btn sm" style="margin-top:8px" data-act="untold" data-job="${esc(j.id)}">Undo</button></div>`
+          : `<b>Let the customer know</b>${j.phone ? ` <span class="small">${esc(j.customer || '')} · ${esc(j.phone)}</span>` : ''}
+            <textarea id="msg-${esc(j.id)}" readonly aria-label="Message to the customer">${esc(readyMsg(j))}</textarea>
+            <div class="row"><button class="btn" data-act="copyMsg" data-job="${esc(j.id)}">Copy message</button>
+            <button class="btn blue" data-act="told" data-job="${esc(j.id)}">Customer told</button></div>`}
+      </div>` : ''}
+      ${j.approval ? `<div class="apprbox"><b>Waiting on customer approval</b> <span class="small">since ${clock(j.approval.at)} · ${dur(Date.now() - j.approval.at)}${apprSlow(j) ? ' · <span class="alert">chase the customer</span>' : ''}</span>
+          <p style="white-space:pre-wrap;margin:6px 0 10px">${esc(j.approval.note || '')}</p>${j.phone ? `<p class="small" style="margin:0 0 10px">${esc(j.customer || '')} · <b>${esc(j.phone)}</b></p>` : ''}
+          <div class="row"><button class="btn blue" data-act="approve" data-yes="1" data-job="${esc(j.id)}">Customer approved</button>
+          <button class="btn" data-act="approve" data-yes="0" data-job="${esc(j.id)}">Customer declined</button></div></div>`
+        : ['booked', 'service'].includes(j.stage) ? `<button class="btn sm" style="margin-top:10px" data-act="askApproval" data-job="${esc(j.id)}">Extra work found: needs customer approval</button>` : ''}
+      ${j.qcFail && j.stage !== 'qc' && notReady(j) ? `<div class="apprbox"><b>Failed quality check</b> <span class="small">by ${esc(staffName(j.qcFail.by))} at ${clock(j.qcFail.at)}</span><p style="white-space:pre-wrap;margin:6px 0 0">${esc(j.qcFail.note || '')}</p></div>` : ''}
+      ${j.stage === 'qc' ? `<button class="btn warn" style="margin-top:10px;width:100%" data-act="qcFail" data-job="${esc(j.id)}">Failed: send back</button>` : ''}
+      ${si > 0 ? `<button class="btn sm" style="margin-top:10px" data-act="back" data-job="${esc(j.id)}">Undo: move back to ${STAGES[si - 1].label}</button>` : ''}
+      <div style="margin-top:12px">${Object.entries(STEP_NAMES).map(([k, name]) => {
+        const s = j.steps?.[k] || {}, now = st.step === k;
+        return `<div class="job"><div class="dot ${s.at ? 'on' : ''} ${now ? 'now' : ''}">${s.at ? '✓' : ''}</div>
+          <div class="grow"><b>${name}</b>${now ? ' <span class="small mut">· happening now</span>' : ''}
+          ${s.at ? `<div class="small mut">Done by ${esc(staffName(s.by))} · ${fmt(s.at)}</div>`
+            : `<div><select data-chg="assign" data-job="${esc(j.id)}" data-step="${k}" aria-label="Who does the ${name.toLowerCase()}">
+                <option value="">Not assigned</option>${staff.map((p) => `<option value="${esc(p.id)}" ${p.id === s.to ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`}
+          </div></div>`; }).join('')}</div>
+    </section>
+
+    <section class="card"><h2>Keys</h2>${keyPanel(j)}</section>
+
+    ${isOpen(j) ? `<section class="card"><h2>Move car</h2>
+      <form data-form="move" data-job="${esc(j.id)}">
+        <div class="grid2">
+          <label>To<select id="mvTo">${LOCS.map((l) => `<option ${l === j.loc ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <label>Reason<select id="mvWhy">${REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
+        </div>
+        <input id="mvNote" placeholder="Note (optional)" style="margin-top:10px" aria-label="Note">
+        <button type="button" class="btn pri" style="margin-top:10px;width:100%" data-act="submit">Move car</button>
+      </form>
+    </section>` : ''}
+
+    <section class="card"><h2>History</h2>
+      <ul class="tl">${hist.map((h) => `<li><b>${h.t}</b><div class="small">${h.d}</div><div class="small mut">${fmt(h.at)}</div></li>`).join('')}</ul>
+    </section>
+  </div>`;
+};
+
+function keyPanel(j, big) {
+  if (!isOpen(j)) return `<div class="keybox"><b>With the customer</b></div>`;
+  const k = j.keyOut;
+  const state = !k ? `<div class="keybox"><b>Keys in ${esc(boxName(j))}</b><div class="small">${j.tag ? `On tag ${esc(j.tag)}` : 'No key tag'}</div></div>`
+    : `<div class="keybox ${keyOver(j) ? 'over' : 'out'}"><b>With ${esc(staffName(k.by))}</b>
+       <div class="small">Since ${clock(k.at)} · ${dur(Date.now() - k.at)}${keyOver(j) ? ' · over 2 hours' : ''}</div></div>`;
+  const cls = big ? 'btn pri big' : 'btn pri';
+  const btns = !k ? `<button class="${cls}" data-act="keyTake" data-job="${esc(j.id)}">Take keys</button>`
+    : `<div style="flex-basis:100%;font-weight:600">Put the keys back in:</div>
+       ${KEY_BOXES.map((bx) => `<button class="${cls}" data-act="keyReturn" data-box="${esc(bx)}" data-job="${esc(j.id)}">${esc(bx)}</button>`).join('')}
+       ${k.by === S.me ? '' : `<button class="${big ? 'btn big' : 'btn'}" data-act="keyTake" data-job="${esc(j.id)}">Take them over from ${esc(staffName(k.by))}</button>`}`;
+  return `${state}<div style="margin-top:12px;display:${big ? 'grid' : 'flex'};flex-wrap:wrap;gap:10px">${btns}</div>`;
+}
+
+// ---- Key tag scan landing page (#tag-N) ---------------------------------------
+VIEWS.tag = (n) => {
+  const num = Number(n), j = tagJob(num);
+  if (!j) return `<div class="wrap" style="max-width:520px"><p class="mut" style="margin-bottom:4px">Key tag ${esc(n)}</p>
+    <h1>${S.jobsLoaded ? 'This tag is free' : 'Loading…'}</h1>
+    ${S.jobsLoaded ? `<p>No car in the yard has tag ${esc(n)} right now.</p><a class="btn pri" href="#add">Book in a car</a>` : ''}</div>`;
+  return `<div class="wrap" style="max-width:520px">
+    <p class="mut" style="margin-bottom:4px">Key tag ${esc(num)}</p>
+    <h1>${esc(j.rego)}</h1>
+    <p style="margin:4px 0 0">${esc(carName(j))}${j.colour ? ' · ' + esc(j.colour) : ''} · ${stagePill(j)}</p>
+    <p class="mut" style="margin:4px 0 16px">${esc(j.loc || '')}${j.customer ? ' · ' + esc(j.customer) : ''}</p>
+    ${keyPanel(j, true)}
+    <p style="margin-top:20px"><a href="#car-${esc(j.id)}">Open this car</a></p>
+  </div>`;
+};
+
+// ---- Keys page ---------------------------------------------------------------
+VIEWS.keys = () => {
+  const open = jobsArr().filter(isOpen);
+  const out = open.filter((j) => j.keyOut).sort((a, b) => a.keyOut.at - b.keyOut.at);
+  const over = out.filter(keyOver).length, used = open.filter((j) => j.tag).length;
+  return `<div class="wrap">
+    <h1 style="margin:8px 0 4px">Keys</h1>
+    <p class="mut" style="margin-top:0">${out.length} set${out.length === 1 ? '' : 's'} out${over ? ` · <span class="alert">${over} over 2 hours</span>` : ''} · ${used} of ${TAG_COUNT} tags in use</p>
+    <section class="card"><h2>Out with staff</h2>${keyList(out)}</section>
+    ${KEY_BOXES.map((bx) => {
+      const inBox = open.filter((j) => !j.keyOut && (j.keyBox || KEY_BOXES[0]) === bx).sort((a, b) => (a.rego > b.rego ? 1 : -1));
+      return `<section class="card"><h2>${esc(bx)} key box · ${inBox.length}</h2>${inBox.length
+        ? `<ul class="list">${inBox.map((j) => jobRow(j, j.tag ? 'Tag ' + esc(j.tag) : 'No tag')).join('')}</ul>` : '<p class="mut">Empty.</p>'}</section>`;
+    }).join('')}
+    <section class="card"><h2>Key tags</h2>
+      <p class="small mut" style="margin-top:0">Print the tags once and reuse them. When a car is booked in, pick a free tag number.
+      Scanning a tag with a phone camera opens the car it's on, with Take and Return keys buttons. The tag is freed when the customer collects.</p>
+      ${downloads ? `<button class="btn pri" data-act="tags">Download key tags 1 to ${TAG_COUNT} to print</button>`
+        : '<p class="mut">Downloading tags isn\'t available on this device. Try from a computer.</p>'}
+    </section>
+  </div>`;
+};
+
+// ---- Book in / edit form -----------------------------------------------------
+function jobForm(j) {
+  const v = (k) => esc(j ? j[k] ?? '' : '');
+  const dueVal = j?.due ? new Date(j.due - new Date(j.due).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
+  return `<form data-form="job" data-job="${j ? esc(j.id) : ''}" class="card">
+    <div class="grid2">
+      <label>Rego *<input id="fRego" required value="${v('rego')}" autocapitalize="characters"></label>
+      <label>Key tag<select id="fTag"><option value="">No tag</option>${freeTags(j?.tag).map((n) => `<option value="${n}" ${j?.tag === n ? 'selected' : ''}>Tag ${n}</option>`).join('')}</select></label>
+      <label>Make *<input id="fMake" required value="${j ? v('make') : 'Mercedes-Benz'}"></label>
+      <label>Model *<input id="fModel" required list="models" value="${v('model')}"></label>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <label>In for<select id="fSvc" data-chg="svcType"><option value="">Choose…</option>${SVC_TYPES.map(([id, l]) => `<option value="${id}" ${j?.svcType === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Who pays<select id="fPayer">${PAYERS.map(([id, l]) => `<option value="${id}" ${(j?.payer || 'customer') === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <label class="row" style="margin-top:10px;font-weight:600;color:var(--ink)"><input type="checkbox" id="fWait" style="width:auto;min-height:auto" ${j?.waiting ? 'checked' : ''}> Customer is waiting at the dealership</label>
+    <datalist id="models">${MODELS.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
+    <div class="grid2" style="margin-top:10px">
+      <label>Customer name<input id="fCustomer" value="${v('customer')}" autocomplete="off"></label>
+      <label>Customer phone<input id="fPhone" type="tel" inputmode="tel" value="${v('phone')}" autocomplete="off"></label>
+      <label>Job number<input id="fJobNo" value="${v('jobNo')}"></label>
+      <label>Pickup time<input id="fDue" type="datetime-local" value="${dueVal}"></label>
+      <label>Colour<input id="fColour" value="${v('colour')}"></label>
+      <label>VIN<input id="fVin" maxlength="20" value="${v('vin')}" autocapitalize="characters"></label>
+    </div>
+    <label style="margin-top:10px">Work requested<textarea id="fNotes" placeholder="e.g. Service B, front brake pads, check rattle">${v('notes')}</textarea></label>
+    <label style="margin-top:10px">Keys are in<select id="fKeyBox">${KEY_BOXES.map((b) => `<option ${(j?.keyBox || KEY_BOXES[0]) === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
+    ${j ? '' : `<label style="margin-top:10px">Parked at<select id="fLocSel">${LOCS.map((l) => `<option>${esc(l)}</option>`).join('')}</select></label>`}
+    <div style="margin-top:10px">
+      <label for="fPhoto">Check-in photo (optional, e.g. existing damage)</label>
+      ${assets ? `<input id="fPhoto" type="file" accept="image/*" capture="environment" style="min-height:auto;border:0;padding:6px 0">
+        ${j?.photo ? `<label class="row" style="font-weight:400;color:var(--ink)"><input type="checkbox" id="fNoPhoto" style="width:auto;min-height:auto"> Remove current photo</label>` : ''}`
+        : '<p class="small mut" style="margin:4px 0">Photo upload isn\'t available for your access level.</p>'}
+    </div>
+    <p class="alert" id="formErr"></p>
+    <p class="muted" id="saveMsg" style="font-weight:600"></p>
+    <p class="muted" style="font-size:12px">Page version 12</p>
+    <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
+  </form>`;
+}
+VIEWS.add = () => `<div class="wrap"><h1 style="margin:8px 0 12px">Book in a car</h1>${jobForm(null)}</div>`;
+VIEWS.edit = (id) => {
+  const j = S.jobs[id];
+  if (!j) return `<div class="wrap"><p class="empty">${S.jobsLoaded ? 'Car not found.' : 'Loading…'}</p></div>`;
+  return `<div class="wrap"><p><a href="#car-${esc(id)}">Back to car</a></p><h1 style="margin:8px 0 12px">Edit ${esc(j.rego)}</h1>${jobForm(j)}</div>`;
+};
+const FORM_FIELDS = ['fRego', 'fTag', 'fMake', 'fModel', 'fCustomer', 'fPhone', 'fJobNo', 'fDue', 'fColour', 'fVin', 'fNotes', 'fLocSel', 'fKeyBox', 'fSvc', 'fPayer'];
+function readDraft() {
+  const { v, id } = route();
+  if (v !== 'add' && v !== 'edit') return S.draft;
+  const f = {}; FORM_FIELDS.forEach((k) => { if ($('#' + k)) f[k] = $('#' + k).value; });
+  return { key: v + id, f };
+}
+function restoreDraft(key) {
+  if (!S.draft || S.draft.key !== key) return;
+  Object.entries(S.draft.f).forEach(([k, val]) => { if ($('#' + k)) $('#' + k).value = val; });
+}
+
+// ---- Admin: staff + clean-up -------------------------------------------------
+VIEWS.admin = () => {
+  if (!S.admin) return `<div class="wrap"><p class="empty">Only the page's owner and editors can use Admin.</p></div>`;
+  const staff = activeStaff();
+  const old = Object.values(S.jobs).filter((j) => j.stage === 'collected' && Date.now() - (j.stageAt || 0) > 90 * 864e5).length;
+  return `<div class="wrap">
+    <h1 style="margin:8px 0 12px">Admin</h1>
+    <section class="card"><h2>Staff</h2>
+      <ul class="list">${staff.map((s) => `<li class="row" style="padding:8px 0;border-bottom:1px solid var(--line)">
+        <div class="grow"><b>${esc(s.name)}</b><div class="small mut">${esc(ROLES[s.role] || s.role)}</div></div>
+        <select data-chg="role" data-id="${esc(s.id)}" style="width:auto" aria-label="Role for ${esc(s.name)}">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${k === s.role ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button class="btn sm warn" data-act="delStaff" data-id="${esc(s.id)}">Remove</button></li>`).join('') || '<li class="mut">No staff yet.</li>'}</ul>
+      <form data-form="addStaff" class="grid2" style="margin-top:12px">
+        <input id="sName" placeholder="Name" required aria-label="New staff name">
+        <select id="sRole" aria-label="Role">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${k === 'yard' ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <button type="button" class="btn pri" style="grid-column:1/-1" data-act="submit">Add staff member</button>
+      </form>
+    </section>
+    <section class="card"><h2>Ready message</h2>
+      <p class="small mut" style="margin-top:0">Used in the "your car is ready" text that staff copy and send.</p>
+      <form data-form="settings" class="grid2">
+        <label>Dealership name<input id="setDealer" value="${esc(S.settings.dealer || '')}" placeholder="e.g. your dealership's name"></label>
+        <label>Extra line<input id="setExtra" value="${esc(S.settings.extra || '')}" placeholder="e.g. Service desk open until 5:30pm"></label>
+        <button type="button" class="btn pri" style="grid-column:1/-1" data-act="submit">Save message</button>
+      </form>
+      <p class="small mut">Preview: ${esc(readyMsg({ customer: 'Olivia Grant', model: 'GLC 300 4MATIC', rego: '1ABC234' }))}</p>
+    </section>
+    <section class="card"><h2>Old records</h2>
+      <p class="small mut" style="margin-top:0">Collected cars stay searchable. Clear the ones collected more than 90 days ago to keep the app quick.</p>
+      <button class="btn" data-act="cleanup" ${old ? '' : 'disabled'}>Clear ${old} car${old === 1 ? '' : 's'} collected over 90 days ago</button>
+    </section>
+  </div>`;
+};
+
+// ---- TV board ----------------------------------------------------------------
+VIEWS.tv = () => {
+  const open = jobsArr().filter(isOpen);
+  const col = (s) => {
+    const list = open.filter((j) => j.stage === s.id);
+    return `<div class="tvcol"><h2>${s.label} · ${list.length}</h2>${list.map((j) => `
+      <div class="tvcard ${isLate(j) ? 'late' : ''} ${S.fresh[j.id] && Date.now() - S.fresh[j.id] < 600000 ? 'new' : ''}"><span class="rego">${esc(j.rego)}</span>
+      <div>${esc(j.model || carName(j))}</div>${badges(j)}
+      ${s.id === 'ready' ? `<div class="${j.told ? '' : 'call'}">${j.told ? 'Customer told ' + clock(j.told.at) : 'Call customer'}</div>` : ''}<div style="opacity:.85">${s.id === 'ready' ? 'Ready since ' + clock(j.stageAt) : j.due ? (isLate(j) ? 'Late, was due ' : 'Due ') + dueText(j.due) : 'No pickup time'}</div></div>`).join('')}</div>`;
+  };
+  const keys = open.filter((j) => j.keyOut), over = keys.filter(keyOver).length;
+  return `<div class="tvh"><h1>Service board</h1><div class="clock">${clock(Date.now())}</div></div>
+    <div class="tvsub"><span><b>${open.length}</b>cars in</span><span><b>${open.filter(isLate).length}</b>running late</span>
+      <span><b>${keys.length}</b>key set${keys.length === 1 ? '' : 's'} out${over ? ` (${over} over 2 h)` : ''}</span><span><b>${collectedToday()}</b>collected today</span></div>
+    <div class="tvcols">${STAGES.slice(0, 6).map(col).join('')}</div>
+    <a class="btn sm tvexit" href="#home">Exit TV mode</a>`;
+};
+
+// =========================================================================
+// Actions (clicks, changes, form submits)
+// =========================================================================
+/** Move a car to its next stage, recording who and when.
+ *  The car's location follows the stage, and the move is logged. */
+async function advance(j) {
+  if (!needMe()) return;
+  const si = stageIdx(j.stage), st = STAGES[si];
+  if (!st.next) return;
+  if (j.approval) { toast('Waiting on customer approval: mark it approved or declined first', true); return; }
+  const now = Date.now(), nextStage = STAGES[si + 1];
+  const up = { stage: nextStage.id, stageAt: now };
+  if (j.stage === 'booked') up.started = { by: S.me, at: now };
+  if (st.step) up.steps = { [st.step]: { by: S.me, at: now } };
+  if (j.stage === 'qc') up.qcFail = null;   // passed, so any earlier fail is resolved
+  if (st.loc && st.loc !== j.loc) {
+    up.loc = st.loc;
+    up.moves = { [newId('m')]: { from: j.loc || null, to: st.loc, by: S.me, at: now, why: nextStage.label } };
+  }
+  if (nextStage.id === 'collected') {
+    // Customer drove away: keys go with them and the key tag is free again.
+    up.loc = ''; up.keyOut = null; up.tag = null; up.keyBox = null; up.waiting = false; up.approval = null;
+    up.moves = { [newId('m')]: { from: j.loc || null, to: 'Collected by customer', by: S.me, at: now, why: 'Collected' } };
+    up.keyLog = { [newId('k')]: { act: 'customer', by: S.me, at: now } };
+  }
+  if (await write('jobs/' + j.id, (r) => r.update(up))) toast(`${j.rego}: ${nextStage.label}`);
+}
+
+const ACT = {
+  pickMe: () => renderPicker(true),
+  setMe: (d) => { S.me = d.id; try { localStorage.setItem('ym-me', d.id); } catch {} $('#modal').innerHTML = ''; render(); },
+  closeModal: (d) => { $('#modal').innerHTML = ''; if (d.go) go(d.go); },
+  // Save buttons: run the form's handler directly. Some screens (like the
+  // Claude phone app) block normal form submission, so nothing relies on it.
+  submit: (d, b) => { const f = b.closest('form'); if (f && FORMS[f.dataset.form]) FORMS[f.dataset.form](f); },
+  filterStage: (d) => { S.ui.stage = d.s; go('cars'); },
+  dismiss: (d) => { S.alerts = S.alerts.filter((x) => x !== d.job); renderAlerts(); if (d.open) go('car-' + d.job); },
+  copyMsg: async (d) => {
+    const j = S.jobs[d.job]; if (!j) return;
+    try { await navigator.clipboard.writeText(readyMsg(j)); toast('Message copied. Paste it into a text to ' + (j.phone || 'the customer')); }
+    catch {
+      // Copying was blocked: show the message so it can be copied by hand.
+      $('#modal').innerHTML = `<div class="overlay"><div class="dialog"><h2>Message for ${esc(j.customer || j.rego)}</h2>
+        ${j.phone ? `<p class="small" style="margin:0 0 8px">Send to <b>${esc(j.phone)}</b></p>` : ''}
+        <textarea id="msgCopy" readonly aria-label="Message">${esc(readyMsg(j))}</textarea>
+        <p class="small mut">Press and hold the text, then choose Copy.</p>
+        <button class="btn pri" data-act="closeModal" style="width:100%">Done</button></div></div>`;
+      $('#msgCopy').focus(); $('#msgCopy').select();
+    }
+  },
+  told: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    if (await write('jobs/' + j.id, (r) => r.update({ told: { by: S.me, at: Date.now() } }))) {
+      S.alerts = S.alerts.filter((x) => x !== j.id); renderAlerts(); toast(`${j.rego}: customer told`);
+    }
+  },
+  untold: (d) => write('jobs/' + d.job, (r) => r.update({ told: null })),
+  advance: (d, b) => { const j = S.jobs[d.job]; if (j) { b.disabled = true; advance(j).finally(() => (b.disabled = false)); } },
+  back: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    const si = stageIdx(j.stage), prev = STAGES[si - 1]; if (!prev) return;
+    if (!(await ask(`Move ${j.rego} back to "${prev.label}"?`, 'Move back'))) return;
+    const up = { stage: prev.id, stageAt: Date.now() };
+    if (prev.step) up.steps = { [prev.step]: { by: null, at: null } };   // that step is no longer done
+    if (prev.id === 'booked') up.started = null;
+    if (j.stage === 'ready') up.told = null;
+    write('jobs/' + j.id, (r) => r.update(up));
+  },
+  // Extra work found: the car waits until the customer says yes or no.
+  askApproval: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    const r = await askNote(`What does ${j.rego}'s customer need to approve?`, { placeholder: 'e.g. Front brake pads and rotors, $640 quoted', okLabel: 'Waiting on customer', need: true });
+    if (!r) return;
+    const now = Date.now();
+    if (await write('jobs/' + j.id, (x) => x.update({ approval: { by: S.me, at: now, note: r.note }, apprLog: { [newId('a')]: { act: 'ask', by: S.me, at: now, note: r.note } } })))
+      toast(`${j.rego}: waiting on customer approval`);
+  },
+  approve: async (d, b) => {
+    const j = S.jobs[d.job]; if (!j || !j.approval || !needMe()) return;
+    const yes = b.dataset.yes === '1', now = Date.now();
+    if (await write('jobs/' + j.id, (x) => x.update({ approval: null, apprLog: { [newId('a')]: { act: yes ? 'yes' : 'no', by: S.me, at: now, note: j.approval.note } } })))
+      toast(`${j.rego}: customer ${yes ? 'approved the extra work' : 'declined the extra work'}`);
+  },
+  // Quality check failed: send the car back to a step, with what needs fixing.
+  qcFail: async (d) => {
+    const j = S.jobs[d.job]; if (!j || j.stage !== 'qc' || !needMe()) return;
+    const r = await askNote(`${j.rego} failed the quality check. What needs fixing?`, {
+      placeholder: 'e.g. Water marks on the bonnet', okLabel: 'Send back', need: true,
+      choices: [['detail', 'Detail'], ['wash', 'Wash'], ['service', 'Service (workshop)']] });
+    if (!r) return;
+    const to = r.choice, ti = stageIdx(to), now = Date.now();
+    const up = { stage: to, stageAt: now, qcFail: { by: S.me, at: now, note: r.note, to }, steps: {},
+      qcLog: { [newId('q')]: { by: S.me, at: now, note: r.note, to } } };   // kept for history after a later pass
+    // That step and every step after it have to be done again.
+    STAGES.slice(ti, stageIdx('qc') + 1).forEach((s) => { if (s.step) up.steps[s.step] = { by: null, at: null }; });
+    const loc = STAGES[ti - 1]?.loc;
+    if (loc && loc !== j.loc) { up.loc = loc; up.moves = { [newId('m')]: { from: j.loc || null, to: loc, by: S.me, at: now, why: 'Failed quality check' } }; }
+    if (await write('jobs/' + j.id, (x) => x.update(up))) toast(`${j.rego} sent back to ${stageOf(to).label}`);
+  },
+  toggleWait: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    if (await write('jobs/' + j.id, (r) => r.update({ waiting: !j.waiting }))) toast(j.waiting ? `${j.rego}: customer not waiting` : `${j.rego}: customer waiting, moved to the top`);
+  },
+  delJob: async (d) => {
+    const j = S.jobs[d.job]; if (!j) return;
+    if (!(await ask(`Delete ${j.rego} and all of its history?`, 'Delete'))) return;
+    if (await write('jobs/' + j.id, (r) => r.delete())) {
+      if (j.photo?.id && assets) assets.delete(j.photo.id).catch(() => {});
+      toast(`${j.rego} deleted`); go('cars');
+    }
+  },
+  keyTake: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    const now = Date.now();
+    if (await write('jobs/' + j.id, (r) => r.update({ keyOut: { by: S.me, at: now }, keyLog: { [newId('k')]: { act: 'take', by: S.me, at: now } } }))) toast(`You have the keys for ${j.rego}`);
+  },
+  keyReturn: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    const box = KEY_BOXES.includes(d.box) ? d.box : KEY_BOXES[0];
+    if (await write('jobs/' + j.id, (r) => r.update({ keyOut: null, keyBox: box, keyLog: { [newId('k')]: { act: 'return', by: S.me, at: Date.now(), box } } }))) toast(`Keys for ${j.rego} are in the ${box} key box`);
+  },
+  tags: async () => {
+    const tag = (n) => `<div class="t">${qrSvg(`${APP_URL}#tag-${n}`)}<div class="s">${n}</div><div>Key tag</div></div>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Key tags</title><style>
+      body{font-family:Arial,sans-serif;margin:10mm}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}
+      .t{border:1px dashed #999;padding:3mm;text-align:center;break-inside:avoid;font-size:9pt}
+      .t svg{width:30mm;height:30mm}.s{font-size:22pt;font-weight:bold}@media print{.no{display:none}}</style></head>
+      <body><p class="no">Print this page, cut along the dashed lines and laminate the tags if you can. They're reusable.</p>
+      <div class="g">${Array.from({ length: TAG_COUNT }, (_, i) => tag(i + 1)).join('')}</div><script>onload=function(){print()}<\/script></body></html>`;
+    try { await downloads.save({ filename: 'key-tags.html', data: html }); toast('Saved. Open the file to print.'); }
+    catch (e) { if (e?.code !== 'declined') toast('Could not download the tags', true); }
+  },
+  delStaff: async (d) => {
+    const s = S.staff[d.id];
+    if (!s || !(await ask(`Remove ${s.name}? Their name stays on past records.`, 'Remove'))) return;
+    write('staff/' + d.id, (r) => r.update({ active: false }));
+  },
+  cleanup: async () => {
+    const old = Object.values(S.jobs).filter((j) => j.stage === 'collected' && Date.now() - (j.stageAt || 0) > 90 * 864e5);
+    if (!old.length || !(await ask(`Permanently delete ${old.length} collected car${old.length === 1 ? '' : 's'}?`, 'Delete'))) return;
+    for (const j of old) {
+      await write('jobs/' + j.id, (r) => r.delete());
+      if (j.photo?.id && assets) assets.delete(j.photo.id).catch(() => {});
+    }
+    toast('Old records cleared');
+  },
+};
+
+const CHG = {
+  filter: () => { S.ui.stage = $('#fStage').value; S.ui.loc = $('#fLoc').value; updateList(); },
+  assign: async (t) => {
+    const j = S.jobs[t.dataset.job]; if (!j) return;
+    if (await write('jobs/' + j.id, (r) => r.update({ steps: { [t.dataset.step]: { to: t.value || null } } })))
+      toast(t.value ? `${STEP_NAMES[t.dataset.step]}: ${staffName(t.value)}` : 'Unassigned');
+  },
+  svcType: (t) => {
+    if (t.value === 'express' && !$('#fDue').value) {
+      const d = new Date(Date.now() + EXPRESS_MIN * 60000);
+      $('#fDue').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      $('#fWait').checked = true;
+      toast(`Pickup time set to ${clock(d.getTime())} (Express, ${EXPRESS_MIN} min)`);
+    }
+    if ((t.value === 'warranty' || t.value === 'recall') && $('#fPayer').value === 'customer') $('#fPayer').value = 'warranty';
+  },
+  role: (t) => write('staff/' + t.dataset.id, (r) => r.update({ role: t.value })),
+};
+
+/** Resolve with the promise's value, or reject with "timeout" after ms. */
+function within(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+/** Show where the save is up to, right under the button (toasts can hide behind a phone keyboard). */
+function saveMsg(t, err) { const m = $('#saveMsg'); if (m) { m.textContent = t; m.style.color = err ? 'var(--coral)' : ''; } }
+
+/** Shrink a phone photo to max 1280px JPEG before upload. */
+async function shrink(file) {
+  try {
+    const img = await createImageBitmap(file).catch(() => new Promise((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file);
+    }));
+    const k = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+    return await new Promise((res) => cv.toBlob((b) => res(b || file), 'image/jpeg', 0.82));
+  } catch { return file; }
+}
+
+const FORMS = {
+  job: async (f) => {
+    saveMsg('Checking the details…');   // instant sign the button was pressed
+    if (!needMe()) return;
+    const val = (id) => ($('#' + id)?.value || '').trim();
+    const id = f.dataset.job, old = id ? S.jobs[id] : null;
+    const job = {
+      rego: val('fRego').toUpperCase().replace(/\s+/g, ''), make: val('fMake'), model: val('fModel'),
+      customer: val('fCustomer'), phone: val('fPhone'), jobNo: val('fJobNo'), colour: val('fColour'),
+      vin: val('fVin').toUpperCase(), notes: val('fNotes'),
+      svcType: nameOf(SVC_TYPES, val('fSvc')) ? val('fSvc') : null,
+      payer: nameOf(PAYERS, val('fPayer')) ? val('fPayer') : 'customer',
+      waiting: !!$('#fWait')?.checked,
+      keyBox: KEY_BOXES.includes(val('fKeyBox')) ? val('fKeyBox') : KEY_BOXES[0],
+      due: val('fDue') && !isNaN(new Date(val('fDue'))) ? new Date(val('fDue')).getTime() : null, tag: val('fTag') ? Number(val('fTag')) : null,
+    };
+    if (job.svcType === 'express' && !job.due && !old) job.due = Date.now() + EXPRESS_MIN * 60000;
+    const clash = job.tag && tagJob(job.tag);
+    const err = !job.rego ? 'Rego is required' : !job.make || !job.model ? 'Make and model are required'
+      : Object.values(S.jobs).some((x) => x.id !== id && isOpen(x) && x.rego === job.rego) ? `${job.rego} is already booked in`
+      : clash && clash.id !== id ? `Tag ${job.tag} is already on ${clash.rego}` : '';
+    $('#formErr').textContent = err; saveMsg('');
+    if (err) { toast(err, true); $('#formErr').scrollIntoView({ block: 'center' }); return; }
+    const btn = $('#saveJob'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+
+    // 3) A photo problem never stops the car being saved.
+    const file = $('#fPhoto')?.files?.[0];
+    let photoNote = '';
+    if (file && assets) {
+      saveMsg('Uploading the photo…');
+      try { const a = await within(shrink(file).then((b) => assets.upload(b)), 25000); job.photo = { id: a.id, url: a.url }; }
+      catch (e) { photoNote = e?.message === 'timeout' ? ' (photo skipped: upload took too long)' : ' (photo could not be added: ' + (e?.message || 'upload failed') + ')'; }
+    } else if ($('#fNoPhoto')?.checked) job.photo = null;
+    if (old && 'photo' in job && old.photo?.id && assets) assets.delete(old.photo.id).catch(() => {});
+
+    saveMsg('Saving the car…');
+    // If the shared data is slow to confirm, say so instead of looking frozen.
+    const slow = setTimeout(() => saveMsg('Still saving… the connection looks slow. Keep this page open.', true), 8000);
+    const saved = (p) => p.finally(() => clearTimeout(slow));
+    if (old) {
+      if (await saved(write('jobs/' + id, (r) => r.update(job)))) { S.draft = null; toast('Saved' + photoNote, !!photoNote); go('car-' + id); return; }
+    } else {
+      const now = Date.now(), nid = newId('j'), loc = val('fLocSel') || null;
+      Object.assign(job, {
+        stage: 'booked', stageAt: now, created: now, bookedBy: S.me, loc, photo: job.photo || null,
+        steps: { service: { to: null }, wash: { to: null }, detail: { to: null }, qc: { to: null } }, started: null, told: null, approval: null, qcFail: null,
+        keyOut: null, keyLog: {}, moves: loc ? { [newId('m')]: { from: null, to: loc, by: S.me, at: now, why: 'Booked in' } } : {},
+      });
+      if (await saved(write('jobs/' + nid, (r) => r.set(job)))) { S.draft = null; toast(`${job.rego} booked in${photoNote}`, !!photoNote); go('car-' + nid); return; }
+    }
+    } catch (e) {
+      $('#formErr').textContent = 'Could not save: ' + (e?.message || e); toast('Could not save the car', true);
+    }
+    if (!$('#formErr').textContent) saveMsg('Not saved. Check the message above or at the bottom, then try again.', true); else saveMsg('');
+    btn.disabled = false; btn.textContent = label;
+  },
+  move: async (f) => {
+    const j = S.jobs[f.dataset.job]; if (!j || !needMe()) return;
+    const to = $('#mvTo').value, note = $('#mvNote').value.trim();
+    if (to === j.loc) return toast('The car is already there', true);
+    const why = $('#mvWhy').value + (note ? ` (${note})` : '');
+    if (await write('jobs/' + j.id, (r) => r.update({ loc: to, moves: { [newId('m')]: { from: j.loc || null, to, by: S.me, at: Date.now(), why } } }))) {
+      $('#mvNote').value = ''; $('#mvNote').blur(); toast(`Moved to ${to}`);
+    }
+  },
+  settings: async () => {
+    const data = { dealer: $('#setDealer').value.trim(), extra: $('#setExtra').value.trim() };
+    if (await write('config/settings', (r) => r.set(data))) toast('Message saved');
+  },
+  addStaff: async () => {
+    const name = $('#sName').value.trim(), role = $('#sRole').value; if (!name) return toast('Type a name first', true);
+    if (activeStaff().some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast('Someone already has that name', true);
+    if (await write('staff/' + newId('s'), (r) => r.set({ name, role, active: true }))) { $('#sName').value = ''; toast(`${name} added`); }
+  },
+};
+
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) { e.preventDefault(); ACT[b.dataset.act](b.dataset, b); } });
+document.addEventListener('change', (e) => { const t = e.target; if (t.dataset && CHG[t.dataset.chg]) CHG[t.dataset.chg](t); });
+document.addEventListener('input', (e) => { if (e.target.id === 'q') { S.ui.q = e.target.value; updateList(); } });
+document.addEventListener('submit', (e) => { const f = e.target; if (FORMS[f.dataset.form]) { e.preventDefault(); FORMS[f.dataset.form](f); } });
+addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
+addEventListener('error', (e) => toast('Something went wrong: ' + (e.message || 'unknown error'), true));
+addEventListener('unhandledrejection', (e) => toast('Something went wrong: ' + (e.reason?.message || e.reason || 'unknown error'), true));
+
+// =========================================================================
+// Connect to the shared data and start
+// =========================================================================
+async function connect() {
+  const c = window.claude;
+  if (!c || !c.use) { S.offline = true; render(); return; }
+  [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+  if (!db) { S.offline = true; render(); return; }
+  if (user) {
+    S.admin = !!(await user.canEdit().catch(() => false));
+    const w = await user.can('data.write').catch(() => null);
+    if (w === false) S.canWrite = false;
+  }
+  [assets, downloads] = await Promise.all([c.use('assets'), c.use('downloads')]);
+  render();
+  const timer = setTimeout(() => { if (!S.jobsLoaded) { S.slow = true; renderBanner(); } }, 10000);
+  const fail = (e) => { clearTimeout(timer); S.err = e?.code || 'error'; S.jobsLoaded = S.staffLoaded = true; render(); };
+  db.collection('jobs').onSnapshot((snap) => {
+    const next = {}; snap.docs.forEach((d) => (next[d.id] = { id: d.id, ...d.data() })); S.jobs = next;
+    if (!snap.metadata.fromCache) { S.jobsLoaded = true; S.slow = false; clearTimeout(timer); checkReady(); }
+    refresh();
+  }, fail);
+  db.collection('staff').onSnapshot((snap) => {
+    const next = {}; snap.docs.forEach((d) => (next[d.id] = d.data())); S.staff = next;
+    if (!snap.metadata.fromCache) S.staffLoaded = true;
+    refresh();
+  }, fail);
+  db.doc('config/settings').onSnapshot((snap) => { S.settings = snap.exists ? snap.data() : {}; refresh(); }, () => {});
+}
+
+function start(saved) {
+  if (saved && saved.ui) Object.assign(S.ui, saved.ui);
+  if (saved && saved.draft) S.draft = saved.draft;
+  try { S.me = localStorage.getItem('ym-me'); } catch {}
+  window.claude?.hot?.snapshot?.(() => ({ ui: S.ui, draft: readDraft() }));
+  render();
+  connect().catch(() => { S.offline = true; render(); });
+  // Times on screen (late flags, "2 h 10 min", the TV clock) move on every minute.
+  setInterval(() => { if (!S.pending) refresh(); }, 60000);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

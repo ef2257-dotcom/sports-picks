@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Add car · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <!--
+    Add a car, or edit one when opened as car-new.html?id=5.
+    (Location is chosen here only when adding; after that, cars are moved from
+     the car page so every move is recorded in the movement log.)
+  -->
+  <main class="mx-auto max-w-3xl p-4">
+    <h1 id="title" class="text-xl font-bold mb-3">Add a car</h1>
+
+    <form id="form" class="bg-white rounded-xl shadow p-4 space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-sm font-medium">Stock number *</span>
+          <input name="stock_no" required class="mt-1 w-full rounded-lg border border-slate-300 p-3 uppercase" />
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium">Type *</span>
+          <select name="type" required class="mt-1 w-full rounded-lg border border-slate-300 p-3"></select>
+        </label>
+      </div>
+
+      <label class="block">
+        <span class="text-sm font-medium">VIN</span>
+        <input name="vin" maxlength="17" class="mt-1 w-full rounded-lg border border-slate-300 p-3 font-mono uppercase" />
+      </label>
+
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-sm font-medium">Rego</span>
+          <input name="rego" class="mt-1 w-full rounded-lg border border-slate-300 p-3 uppercase" />
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium">Year</span>
+          <input name="year" type="number" inputmode="numeric" min="1950" max="2100"
+                 class="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+        </label>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block">
+          <span class="text-sm font-medium">Make *</span>
+          <input name="make" required class="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+        </label>
+        <label class="block">
+          <span class="text-sm font-medium">Model *</span>
+          <input name="model" required class="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+        </label>
+      </div>
+
+      <label class="block">
+        <span class="text-sm font-medium">Colour</span>
+        <input name="colour" class="mt-1 w-full rounded-lg border border-slate-300 p-3" />
+      </label>
+
+      <label id="locationWrap" class="block">
+        <span class="text-sm font-medium">Location</span>
+        <select name="location_id" class="mt-1 w-full rounded-lg border border-slate-300 p-3">
+          <option value="">— not set —</option>
+        </select>
+      </label>
+
+      <div>
+        <span class="text-sm font-medium">Photo (optional)</span>
+        <img id="preview" class="hidden mt-2 w-full max-h-64 object-cover rounded-lg" alt="" />
+        <!-- capture="environment" opens the back camera on phones -->
+        <input name="photo" type="file" accept="image/*" capture="environment" class="mt-2 block w-full text-sm" />
+        <label id="removeWrap" class="hidden mt-2 items-center gap-2 text-sm">
+          <input type="checkbox" name="remove_photo" value="1" /> Remove current photo
+        </label>
+      </div>
+
+      <p id="error" class="text-red-600"></p>
+      <button class="w-full rounded-lg bg-blue-600 text-white py-3 text-lg font-semibold active:bg-blue-700">Save</button>
+    </form>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const editId = qs('id');
+
+    async function start() {
+      await initPage(editId ? '' : 'add');
+      const meta = await api('/api/meta');
+      form.type.innerHTML = meta.carTypes.map((t) => `<option value="${t}">${typeLabel(t)}</option>`).join('');
+      form.location_id.innerHTML += meta.locations.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+
+      if (editId) {
+        // Edit mode: fill the form with the car's current details.
+        const car = await api('/api/cars/' + editId);
+        document.getElementById('title').textContent = `Edit ${car.stock_no}`;
+        document.title = `Edit ${car.stock_no} · Yard Manager`;
+        for (const f of ['stock_no', 'type', 'vin', 'rego', 'year', 'make', 'model', 'colour']) {
+          form[f].value = car[f] ?? '';
+        }
+        document.getElementById('locationWrap').classList.add('hidden');
+        if (car.photo_path) {
+          showPreview(car.photo_path);
+          document.getElementById('removeWrap').classList.replace('hidden', 'flex');
+        }
+      }
+    }
+
+    function showPreview(src) {
+      const img = document.getElementById('preview');
+      img.src = src;
+      img.classList.remove('hidden');
+    }
+
+    // Show the chosen photo straight away.
+    form.photo.addEventListener('change', () => {
+      if (form.photo.files[0]) showPreview(URL.createObjectURL(form.photo.files[0]));
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      document.getElementById('error').textContent = '';
+      try {
+        const data = new FormData(form);
+        if (!form.photo.files[0]) data.delete('photo'); // don't send an empty file
+        const car = await api(editId ? '/api/cars/' + editId : '/api/cars', {
+          method: editId ? 'PATCH' : 'POST',
+          form: data,
+        });
+        location.href = '/car.html?id=' + car.id;
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+
+    start();
+  </script>
+</body>
+</html>

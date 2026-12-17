@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cars · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <main class="mx-auto max-w-3xl p-4">
+    <!-- Search + filters -->
+    <div class="bg-white rounded-xl shadow p-3 mb-4 space-y-2">
+      <input id="q" type="search" placeholder="Search stock no, rego, VIN, make, model…"
+             class="w-full rounded-lg border border-slate-300 p-3" />
+      <div class="grid grid-cols-3 gap-2">
+        <select id="status" class="rounded-lg border border-slate-300 p-2 text-sm">
+          <option value="active">In stock</option>
+          <option value="">All statuses</option>
+        </select>
+        <select id="location" class="rounded-lg border border-slate-300 p-2 text-sm">
+          <option value="">All locations</option>
+        </select>
+        <select id="type" class="rounded-lg border border-slate-300 p-2 text-sm">
+          <option value="">All types</option>
+        </select>
+      </div>
+    </div>
+
+    <p id="count" class="text-sm text-slate-500 mb-2"></p>
+    <ul id="list" class="space-y-3"></ul>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const filters = ['q', 'status', 'location', 'type'];
+
+    async function start() {
+      await initPage('cars');
+      const meta = await api('/api/meta');
+
+      $('status').innerHTML += meta.statuses.map((s) => `<option>${esc(s)}</option>`).join('');
+      $('location').innerHTML += meta.locations.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('');
+      $('type').innerHTML += meta.carTypes.map((t) => `<option value="${t}">${typeLabel(t)}</option>`).join('');
+
+      // Restore filters from the URL, so the back button keeps your search.
+      const params = new URLSearchParams(location.search);
+      filters.forEach((f) => { if (params.has(f)) $(f).value = params.get(f); });
+
+      // Re-search as you type (with a short pause) or change a filter.
+      let timer;
+      $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+      ['status', 'location', 'type'].forEach((f) => $(f).addEventListener('change', load));
+      load();
+    }
+
+    async function load() {
+      const params = new URLSearchParams();
+      filters.forEach((f) => params.set(f, $(f).value));
+      history.replaceState(null, '', '?' + params);
+
+      const cars = await api('/api/cars?' + params);
+      $('count').textContent = `${cars.length} car${cars.length === 1 ? '' : 's'}`;
+      $('list').innerHTML = cars.length
+        ? cars.map(carCard).join('')
+        : '<li class="text-center text-slate-500 py-10">No cars match.</li>';
+    }
+
+    function carCard(c) {
+      const photo = c.photo_path
+        ? `<img src="${esc(c.photo_path)}" alt="" class="w-20 h-20 rounded-lg object-cover flex-none" />`
+        : `<div class="w-20 h-20 rounded-lg bg-slate-200 flex items-center justify-center text-3xl flex-none">🚗</div>`;
+      return `
+        <li>
+          <a href="/car.html?id=${c.id}" class="flex gap-3 bg-white rounded-xl shadow p-3 active:bg-slate-50">
+            ${photo}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono font-bold">${esc(c.stock_no)}</span>
+                ${statusBadge(c.status)}
+              </div>
+              <div class="font-semibold truncate">${esc(c.year || '')} ${esc(c.make)} ${esc(c.model)}</div>
+              <div class="text-sm text-slate-600 truncate">
+                ${esc(c.colour || '')} · ${typeLabel(c.type)}${c.rego ? ' · ' + esc(c.rego) : ''}
+              </div>
+              <div class="flex items-center justify-between gap-2 text-sm text-slate-500">
+                <span class="truncate">📍 ${esc(c.location_name || 'No location')}</span>
+                ${c.items_total ? `<span class="flex-none ${c.items_done === c.items_total ? 'text-green-700' : ''}">✓ ${c.items_done}/${c.items_total}</span>` : ''}
+              </div>
+            </div>
+          </a>
+        </li>`;
+    }
+
+    start();
+  </script>
+</body>
+</html>
