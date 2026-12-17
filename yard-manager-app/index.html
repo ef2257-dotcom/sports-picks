@@ -100,7 +100,7 @@ body.tv .ralert{font-size:24px;padding:16px 28px}body.tv .ralert b{font-size:30p
 .tvcard.new{box-shadow:0 0 0 4px var(--lime)}
 .tvcard .call{color:var(--lime);font-weight:600}
 @media(prefers-reduced-motion:no-preference){.tvcard.new{animation:pulse 1.2s ease-in-out 6}@keyframes pulse{50%{box-shadow:0 0 0 10px #d9dde200}}}
-#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;max-width:90vw}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;display:none;max-width:90vw}
 #toast.err{background:var(--coral);color:#2a0c05}
 .empty{text-align:center;color:var(--mut);padding:28px 8px}
 /* TV mode: big board for the office screen */
@@ -226,6 +226,7 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
 }
 function toast(msg, err) {
+  if (err) saveMsg(msg, true);   // also show problems under the Save button
   const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.style.display = 'none'), 3000);
 }
@@ -629,6 +630,8 @@ function jobForm(j) {
         : '<p class="small mut" style="margin:4px 0">Photo upload isn\'t available for your access level.</p>'}
     </div>
     <p class="alert" id="formErr"></p>
+    <p class="muted" id="saveMsg" style="font-weight:600"></p>
+    <p class="muted" style="font-size:12px">Page version 9</p>
     <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
   </form>`;
 }
@@ -822,6 +825,13 @@ const CHG = {
   role: (t) => write('staff/' + t.dataset.id, (r) => r.update({ role: t.value })),
 };
 
+/** Resolve with the promise's value, or reject with "timeout" after ms. */
+function within(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+/** Show where the save is up to, right under the button (toasts can hide behind a phone keyboard). */
+function saveMsg(t, err) { const m = $('#saveMsg'); if (m) { m.textContent = t; m.style.color = err ? 'var(--coral)' : ''; } }
+
 /** Shrink a phone photo to max 1280px JPEG before upload. */
 async function shrink(file) {
   try {
@@ -838,6 +848,7 @@ async function shrink(file) {
 
 const FORMS = {
   job: async (f) => {
+    saveMsg('Checking the details…');   // instant sign the button was pressed
     if (!needMe()) return;
     const val = (id) => ($('#' + id)?.value || '').trim();
     const id = f.dataset.job, old = id ? S.jobs[id] : null;
@@ -851,7 +862,7 @@ const FORMS = {
     const err = !job.rego ? 'Rego is required' : !job.make || !job.model ? 'Make and model are required'
       : Object.values(S.jobs).some((x) => x.id !== id && isOpen(x) && x.rego === job.rego) ? `${job.rego} is already booked in`
       : clash && clash.id !== id ? `Tag ${job.tag} is already on ${clash.rego}` : '';
-    $('#formErr').textContent = err;
+    $('#formErr').textContent = err; saveMsg('');
     if (err) { toast(err, true); $('#formErr').scrollIntoView({ block: 'center' }); return; }
     const btn = $('#saveJob'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Saving…';
     try {
@@ -860,13 +871,18 @@ const FORMS = {
     const file = $('#fPhoto')?.files?.[0];
     let photoNote = '';
     if (file && assets) {
-      try { const a = await assets.upload(await shrink(file)); job.photo = { id: a.id, url: a.url }; }
-      catch (e) { photoNote = ' (photo could not be added: ' + (e?.message || 'upload failed') + ')'; }
+      saveMsg('Uploading the photo…');
+      try { const a = await within(shrink(file).then((b) => assets.upload(b)), 25000); job.photo = { id: a.id, url: a.url }; }
+      catch (e) { photoNote = e?.message === 'timeout' ? ' (photo skipped: upload took too long)' : ' (photo could not be added: ' + (e?.message || 'upload failed') + ')'; }
     } else if ($('#fNoPhoto')?.checked) job.photo = null;
     if (old && 'photo' in job && old.photo?.id && assets) assets.delete(old.photo.id).catch(() => {});
 
+    saveMsg('Saving the car…');
+    // If the shared data is slow to confirm, say so instead of looking frozen.
+    const slow = setTimeout(() => saveMsg('Still saving… the connection looks slow. Keep this page open.', true), 8000);
+    const saved = (p) => p.finally(() => clearTimeout(slow));
     if (old) {
-      if (await write('jobs/' + id, (r) => r.update(job))) { S.draft = null; toast('Saved' + photoNote, !!photoNote); go('car-' + id); return; }
+      if (await saved(write('jobs/' + id, (r) => r.update(job)))) { S.draft = null; toast('Saved' + photoNote, !!photoNote); go('car-' + id); return; }
     } else {
       const now = Date.now(), nid = newId('j'), loc = val('fLocSel') || null;
       Object.assign(job, {
@@ -874,11 +890,12 @@ const FORMS = {
         steps: { service: { to: null }, wash: { to: null }, detail: { to: null } }, started: null, told: null,
         keyOut: null, keyLog: {}, moves: loc ? { [newId('m')]: { from: null, to: loc, by: S.me, at: now, why: 'Booked in' } } : {},
       });
-      if (await write('jobs/' + nid, (r) => r.set(job))) { S.draft = null; toast(`${job.rego} booked in${photoNote}`, !!photoNote); go('car-' + nid); return; }
+      if (await saved(write('jobs/' + nid, (r) => r.set(job)))) { S.draft = null; toast(`${job.rego} booked in${photoNote}`, !!photoNote); go('car-' + nid); return; }
     }
     } catch (e) {
       $('#formErr').textContent = 'Could not save: ' + (e?.message || e); toast('Could not save the car', true);
     }
+    if (!$('#formErr').textContent) saveMsg('Not saved. Check the message above or at the bottom, then try again.', true); else saveMsg('');
     btn.disabled = false; btn.textContent = label;
   },
   move: async (f) => {
