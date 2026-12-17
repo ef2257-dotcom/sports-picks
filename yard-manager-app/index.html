@@ -60,7 +60,7 @@ nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
 .st-ready{background:var(--g2);color:light-dark(#fff,#0b0d10)}
 .st-collected{background:transparent;color:var(--mut);box-shadow:inset 0 0 0 1.5px var(--line)}
 .alert{color:light-dark(#b3321d,#ff8a78);font-weight:600}
-.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.tiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left}
 .tile b{display:block;font:700 clamp(26px,6vw,42px)/1 "Inter Tight"}
 .tile span{font-size:13px;color:var(--mut);font-weight:600}
@@ -72,10 +72,10 @@ nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
 .thumb{width:56px;height:56px;border-radius:10px;flex:none;object-fit:cover;background:var(--soft);display:flex;align-items:center;justify-content:center;font:700 15px "Inter Tight";color:var(--mut);text-align:center;line-height:1.1}
 .grow{flex:1}
 .rego{font:700 18px "Inter Tight";letter-spacing:.04em}
-.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:12px 0 6px}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 6px}
 .steps div{height:8px;border-radius:9px;background:var(--soft)}
 .steps div.on{background:var(--g2)}
-.steplabels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mut);text-align:center;line-height:1.2}
+.steplabels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mut);text-align:center;line-height:1.2}
 .job{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
 .job:last-child{border-bottom:0}
 .dot{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--soft);color:var(--mut)}
@@ -100,6 +100,8 @@ nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
 .ralert b{font:700 18px "Inter Tight"}.ralert .grow{min-width:180px}
 .ralert .btn{min-height:40px;background:#fff;color:#111418;border-color:#fff}
 body.tv .ralert{font-size:24px;padding:16px 28px}body.tv .ralert b{font-size:30px}
+.badge.appr{background:#f2b33d;color:#2a1a00;border-color:transparent}
+.apprbox{border-radius:14px;padding:16px;background:light-dark(#fdf1d8,#3a2c0c);margin-top:12px}
 .readybox{border-radius:14px;padding:16px;background:light-dark(#e3edf9,#1c2a3d)}
 .readybox textarea{min-height:70px;margin:8px 0;font-size:15px}
 .tvcard.new{box-shadow:0 0 0 4px var(--lime)}
@@ -115,7 +117,7 @@ body.tv header.top,body.tv nav.tabs{display:none}
 .tvh h1{font-size:44px}.tvh .clock{font:700 44px "Inter Tight";color:var(--lime)}
 .tvsub{display:flex;gap:28px;padding:0 28px 14px;color:var(--lime);font-size:20px;flex-wrap:wrap}
 .tvsub b{font:700 28px "Inter Tight";color:#fff;margin-right:6px}
-.tvcols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;padding:0 28px 28px}
+.tvcols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;padding:0 28px 28px}
 .tvcol h2{font-size:22px;color:var(--lime);border-bottom:3px solid #ffffff33;padding-bottom:8px}
 .tvcard{background:#1a1e24;border-radius:12px;padding:12px 14px;margin-top:10px}
 .tvcard .rego{font-size:24px}.tvcard div{font-size:17px}
@@ -154,6 +156,8 @@ body.tv header.top,body.tv nav.tabs{display:none}
                    told:{ by, at } | null,   (customer told the car is ready)
                    svcType: one of SVC_TYPES ids, payer: one of PAYERS ids,
                    waiting: true when the customer is waiting at the dealership,
+                   approval:{ by, at, note } | null (extra work waiting on the customer), apprLog:{ id:{ act ask|yes|no, by, at, note } },
+                   qcFail:{ by, at, note, to } | null (sent back by quality check, cleared on pass), qcLog:{ id:{ by, at, note, to } },
                    keyOut:{ by, at } | null, keyBox: one of KEY_BOXES (where the keys are when not out),
                    keyLog:{ id:{ act, by, at, box } } }
      config/settings { dealer, extra }   (wording of the ready message)
@@ -167,10 +171,12 @@ const STAGES = [
   { id: 'service', label: 'In service', short: 'Service', next: 'Service done', step: 'service', loc: 'Wash Bay' },
   { id: 'wash', label: 'Wash', short: 'Wash', next: 'Wash done', step: 'wash', loc: 'Detail Bay' },
   { id: 'detail', label: 'Detail', short: 'Detail', next: 'Detail done', step: 'detail', loc: 'Customer Pickup' },
+  { id: 'qc', label: 'Quality check', short: 'QC', next: 'Passed quality check', step: 'qc' },
   { id: 'ready', label: 'Ready for pickup', short: 'Ready', next: 'Customer collected', step: 'collected' },
   { id: 'collected', label: 'Collected', short: 'Collected' },
 ];
-const STEP_NAMES = { service: 'Service', wash: 'Wash', detail: 'Detail' };
+const STEP_NAMES = { service: 'Service', wash: 'Wash', detail: 'Detail', qc: 'Quality check' };
+const APPROVAL_SLOW = 30 * 60000;   // waiting on a customer's approval longer than this is flagged
 const stageIdx = (id) => Math.max(0, STAGES.findIndex((s) => s.id === id));
 const stageOf = (id) => STAGES[stageIdx(id)];
 const ROLES = { admin: 'Manager', advisor: 'Service advisor', tech: 'Technician', yard: 'Wash / detail' };
@@ -183,6 +189,8 @@ const nameOf = (list, id) => (list.find((x) => x[0] === id) || [])[1] || '';
 function badges(j) {
   const b = [];
   if (j.waiting && isOpen(j)) b.push('<span class="badge wait">Customer waiting</span>');
+  if (j.approval) b.push(`<span class="badge appr">Waiting on approval${apprSlow(j) ? ' · ' + dur(Date.now() - j.approval.at) : ''}</span>`);
+  if (j.qcFail && notReady(j) && j.stage !== 'qc') b.push('<span class="badge wait">Redo: failed QC</span>');
   if (j.svcType) b.push(`<span class="badge ${j.svcType === 'express' ? 'exp' : ''}">${esc(nameOf(SVC_TYPES, j.svcType))}</span>`);
   if (j.payer && j.payer !== 'customer' && !(j.payer === 'warranty' && ['warranty', 'recall'].includes(j.svcType))) b.push(`<span class="badge">${esc(nameOf(PAYERS, j.payer))}</span>`);   // "Customer pays" is the usual case, so only the others get a label
   return b.length ? `<div class="badges">${b.join('')}</div>` : '';
@@ -196,8 +204,37 @@ const REASONS = ['Service', 'Road test', 'Wash', 'Detail', 'Ready for pickup', '
 const TAG_COUNT = 60;           // numbered key tags 1..60
 const KEY_LIMIT = 2 * 3600e3;   // keys out longer than 2 hours are flagged
 const SOON = 3600e3;            // "due soon" = pickup within 1 hour
-const MODELS = ['A 250 Hatch', 'A 250 Sedan', 'CLA 250', 'C 200 Sedan', 'C 300 Sedan', 'C 300 Estate', 'E 300 Sedan', 'S 500', 'GLA 250', 'GLB 250', 'GLC 300 4MATIC',
-  'GLC 300 Coupé', 'GLE 450 4MATIC', 'GLS 450', 'G 500', 'EQA 250+', 'EQB 300 4MATIC', 'EQE 350+ SUV', 'EQS 450+', 'AMG C 63 S E PERFORMANCE', 'AMG GT 63', 'Sprinter 319 CDI', 'Vito 119 CDI'];
+// Model names for the booking form's suggestions (typing any other model still works).
+// Current models first, then older ones that still come in for service.
+const MODELS = [
+  // Hatch, sedan, coupé, wagon
+  'A 180 Hatch', 'A 200 Hatch', 'A 250 Hatch', 'A 200 Sedan', 'A 250 Sedan', 'AMG A 35', 'AMG A 45 S',
+  'B 180', 'B 200', 'B 250',
+  'CLA 200', 'CLA 250', 'CLA 200 Shooting Brake', 'CLA 250+ (electric)', 'AMG CLA 35', 'AMG CLA 45 S',
+  'C 200 Sedan', 'C 300 Sedan', 'C 350e Sedan', 'C 200 Estate', 'C 300 Estate', 'AMG C 43', 'AMG C 63 S E PERFORMANCE',
+  'CLE 200 Coupé', 'CLE 300 Coupé', 'CLE 200 Cabriolet', 'CLE 300 Cabriolet', 'AMG CLE 53',
+  'E 200 Sedan', 'E 300 Sedan', 'E 350e Sedan', 'E 300 Estate', 'E 450 All-Terrain', 'AMG E 53',
+  'CLS 350', 'CLS 450', 'AMG CLS 53',
+  'S 450', 'S 450 L', 'S 580 L', 'S 580e', 'AMG S 63 E PERFORMANCE', 'Mercedes-Maybach S 580', 'Mercedes-Maybach S 680',
+  // SUVs
+  'GLA 200', 'GLA 250', 'AMG GLA 35', 'AMG GLA 45 S',
+  'GLB 200', 'GLB 250', 'AMG GLB 35',
+  'GLC 200', 'GLC 300', 'GLC 300 4MATIC', 'GLC 300e', 'GLC 220d', 'GLC 300 Coupé', 'AMG GLC 43', 'AMG GLC 63 S E PERFORMANCE',
+  'GLE 300d', 'GLE 450d', 'GLE 450 4MATIC', 'GLE 400e', 'GLE 450 Coupé', 'AMG GLE 53', 'AMG GLE 63 S',
+  'GLS 450d', 'GLS 450', 'AMG GLS 63', 'Mercedes-Maybach GLS 600',
+  'G 450d', 'G 500', 'G 580 (electric)', 'AMG G 63',
+  // Electric (EQ)
+  'EQA 250', 'EQA 250+', 'EQA 350', 'EQB 250+', 'EQB 300 4MATIC', 'EQB 350',
+  'EQC 400', 'EQE 300 Sedan', 'EQE 350+ Sedan', 'AMG EQE 53', 'EQE 300 SUV', 'EQE 350+ SUV', 'EQE 500 SUV',
+  'EQS 450+', 'EQS 580', 'AMG EQS 53', 'EQS 450 SUV', 'EQS 580 SUV', 'Mercedes-Maybach EQS 680 SUV',
+  // Sports cars
+  'SL 43', 'AMG SL 55', 'AMG SL 63', 'AMG GT 43 Coupé', 'AMG GT 53 4-Door', 'AMG GT 63 4-Door', 'AMG GT 55 Coupé', 'AMG GT 63 Coupé', 'SLC 200', 'SLC 300', 'SLK 200',
+  // Vans and ute
+  'Vito 116 CDI', 'Vito 119 CDI', 'eVito', 'V 250 d', 'V 300 d', 'EQV 300', 'Valente',
+  'Sprinter 315 CDI', 'Sprinter 316 CDI', 'Sprinter 319 CDI', 'Sprinter 419 CDI', 'Sprinter 519 CDI', 'eSprinter', 'X-Class X 250d', 'X-Class X 350d',
+  // Older models still serviced
+  'ML 250 BlueTEC', 'ML 350', 'GL 350', 'GLK 250', 'R 350', 'CL 500', 'SLS AMG', 'Viano',
+];
 // The page's own claude.ai link: key tag N opens APP_URL#tag-N.
 const APP_URL = 'https://claude.ai/artifact/JjjRA3WfE5wNRwHg7YSSSi';
 
@@ -230,9 +267,10 @@ function dur(ms) {
 }
 const carName = (j) => `${j.make || ''} ${j.model || ''}`.trim();
 const isOpen = (j) => j.stage !== 'collected';
-const notReady = (j) => ['booked', 'service', 'wash', 'detail'].includes(j.stage);
+const notReady = (j) => ['booked', 'service', 'wash', 'detail', 'qc'].includes(j.stage);
 const isLate = (j) => notReady(j) && j.due && Date.now() > j.due;
 const isSoon = (j) => notReady(j) && j.due && !isLate(j) && j.due - Date.now() < SOON;
+const apprSlow = (j) => j.approval && Date.now() - j.approval.at > APPROVAL_SLOW;
 const keyOver = (j) => j.keyOut && Date.now() - j.keyOut.at > KEY_LIMIT;
 // Cars with a customer waiting come first, then by pickup time.
 const byPriority = (a, b) => (!!b.waiting - !!a.waiting) || (a.due || 9e15) - (b.due || 9e15);
@@ -298,11 +336,31 @@ function checkReady() {
   if (!fresh.length) return renderAlerts();
   fresh.forEach((id) => {
     S.fresh[id] = Date.now();
-    // The person who just finished the detail doesn't need telling.
-    if (S.jobs[id].steps?.detail?.by !== S.me || route().v === 'tv') S.alerts.unshift(id);
+    // The person who just passed the quality check doesn't need telling.
+    if ((S.jobs[id].steps?.qc?.by || S.jobs[id].steps?.detail?.by) !== S.me || route().v === 'tv') S.alerts.unshift(id);
   });
   renderAlerts(); chime();
   if (route().v === 'tv') setTimeout(() => { S.alerts = S.alerts.filter((x) => !fresh.includes(x)); renderAlerts(); }, 120000);
+}
+
+/** In-page dialog asking for a note, and optionally one of several choices. Resolves {choice, note} or null. */
+function askNote(text, { placeholder = '', okLabel = 'Save', choices = null, need = false } = {}) {
+  return new Promise((res) => {
+    $('#modal').innerHTML = `<div class="overlay"><div class="dialog"><p style="margin-top:0;font-weight:600">${esc(text)}</p>
+      ${choices ? `<label>Send it back to<select id="askChoice">${choices.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>` : ''}
+      <label style="margin-top:10px">Note${need ? '' : ' (optional)'}<textarea id="askText" placeholder="${esc(placeholder)}"></textarea></label>
+      <p class="alert" id="askErr"></p>
+      <div class="row" style="justify-content:flex-end"><button type="button" class="btn" id="askNo">Cancel</button>
+      <button type="button" class="btn pri" id="askYes">${esc(okLabel)}</button></div></div></div>`;
+    const done = (v) => { $('#modal').innerHTML = ''; res(v); };
+    $('#askNo').onclick = () => done(null);
+    $('#askYes').onclick = () => {
+      const note = $('#askText').value.trim();
+      if (need && !note) { $('#askErr').textContent = 'Please add a short note'; return; }
+      done({ choice: choices ? $('#askChoice').value : null, note });
+    };
+    setTimeout(() => $('#askText')?.focus(), 50);
+  });
 }
 
 /** In-page yes/no dialog (the page can't use confirm()). */
@@ -418,6 +476,7 @@ VIEWS.home = () => {
   const jobs = jobsArr(), open = jobs.filter(isOpen);
   const count = (id) => id === 'collected' ? collectedToday() : jobs.filter((j) => j.stage === id).length;
   const late = open.filter(isLate), soon = open.filter(isSoon);
+  const appr = open.filter((j) => j.approval).sort((a, b) => a.approval.at - b.approval.at);
   const ready = open.filter((j) => j.stage === 'ready');
   const toCall = ready.filter((j) => !j.told).sort((a, b) => (!!b.waiting - !!a.waiting) || a.stageAt - b.stageAt), told = ready.filter((j) => j.told);
   const keys = open.filter((j) => j.keyOut).sort((a, b) => a.keyOut.at - b.keyOut.at);
@@ -431,12 +490,13 @@ VIEWS.home = () => {
   return `
   <section class="hero"><div class="wrap">
     <h1>${toCall.length ? `${toCall.length} car${toCall.length === 1 ? ' is' : 's are'} ready: customer${toCall.length === 1 ? '' : 's'} not told yet` : late.length ? `${late.length} car${late.length === 1 ? '' : 's'} running late` : soon.length ? `${soon.length} car${soon.length === 1 ? '' : 's'} due in the next hour` : 'Everything is on time'}</h1>
-    <p>${open.length} car${open.length === 1 ? '' : 's'} in · ${ready.length} ready for pickup · ${keys.length} key set${keys.length === 1 ? '' : 's'} out</p>
+    <p>${open.length} car${open.length === 1 ? '' : 's'} in · ${ready.length} ready for pickup${appr.length ? ` · ${appr.length} waiting on approval` : ''} · ${keys.length} key set${keys.length === 1 ? '' : 's'} out</p>
   </div></section>
   <div class="wrap">
     <div class="tiles">${STAGES.map((s) => `<button class="tile" data-act="filterStage" data-s="${s.id}"><b>${count(s.id)}</b><span>${s.label}${s.id === 'collected' ? ' today' : ''}</span></button>`).join('')}</div>
     <div class="grid2 keep">
       <div>
+        ${appr.length ? `<section class="card"><h2>Waiting on customer approval</h2><ul class="list">${appr.map((j) => jobRow(j, `${apprSlow(j) ? '<span class="alert">' : ''}${dur(Date.now() - j.approval.at)} waiting${apprSlow(j) ? ': chase the customer</span>' : ''} · ${esc(j.approval.note || '')}`)).join('')}</ul></section>` : ''}
         <section class="card"><h2>Running late or due soon</h2>
           ${late.length + soon.length ? `<ul class="list">${[...late, ...soon].map((j) => jobRow(j)).join('')}</ul>` : '<p class="mut">No cars at risk of missing their pickup time.</p>'}
         </section>
@@ -511,6 +571,8 @@ VIEWS.car = (id) => {
   const hist = [
     { at: j.created, t: 'Booked in', d: esc(staffName(j.bookedBy)) },
     ...(j.started?.at ? [{ at: j.started.at, t: 'Service started', d: esc(staffName(j.started.by)) }] : []),
+    ...Object.values(j.apprLog || {}).map((a) => ({ at: a.at, t: { ask: 'Waiting on customer approval', yes: 'Customer approved extra work', no: 'Customer declined extra work' }[a.act] || 'Approval', d: `${esc(a.note || '')}${a.note ? ' · ' : ''}${esc(staffName(a.by))}` })),
+    ...Object.values(j.qcLog || {}).map((q) => ({ at: q.at, t: `Failed quality check, back to ${esc(stageOf(q.to).label)}`, d: `${esc(q.note || '')} · ${esc(staffName(q.by))}` })),
     ...(j.told?.at ? [{ at: j.told.at, t: 'Customer told the car is ready', d: esc(staffName(j.told.by)) }] : []),
     ...Object.entries(j.steps || {}).filter(([, s]) => s && s.at).map(([k, s]) => ({ at: s.at, t: k === 'collected' ? 'Collected by customer' : `${STEP_NAMES[k]} done`, d: esc(staffName(s.by)) })),
     ...Object.values(j.moves || {}).map((m) => ({ at: m.at, t: `Moved ${m.from ? esc(m.from) + ' → ' : 'to '}${esc(m.to || '—')}`, d: `${esc(m.why || '')}${m.why ? ' · ' : ''}${esc(staffName(m.by))}` })),
@@ -556,6 +618,13 @@ VIEWS.car = (id) => {
             <div class="row"><button class="btn" data-act="copyMsg" data-job="${esc(j.id)}">Copy message</button>
             <button class="btn blue" data-act="told" data-job="${esc(j.id)}">Customer told</button></div>`}
       </div>` : ''}
+      ${j.approval ? `<div class="apprbox"><b>Waiting on customer approval</b> <span class="small">since ${clock(j.approval.at)} · ${dur(Date.now() - j.approval.at)}${apprSlow(j) ? ' · <span class="alert">chase the customer</span>' : ''}</span>
+          <p style="white-space:pre-wrap;margin:6px 0 10px">${esc(j.approval.note || '')}</p>${j.phone ? `<p class="small" style="margin:0 0 10px">${esc(j.customer || '')} · <b>${esc(j.phone)}</b></p>` : ''}
+          <div class="row"><button class="btn blue" data-act="approve" data-yes="1" data-job="${esc(j.id)}">Customer approved</button>
+          <button class="btn" data-act="approve" data-yes="0" data-job="${esc(j.id)}">Customer declined</button></div></div>`
+        : ['booked', 'service'].includes(j.stage) ? `<button class="btn sm" style="margin-top:10px" data-act="askApproval" data-job="${esc(j.id)}">Extra work found: needs customer approval</button>` : ''}
+      ${j.qcFail && j.stage !== 'qc' && notReady(j) ? `<div class="apprbox"><b>Failed quality check</b> <span class="small">by ${esc(staffName(j.qcFail.by))} at ${clock(j.qcFail.at)}</span><p style="white-space:pre-wrap;margin:6px 0 0">${esc(j.qcFail.note || '')}</p></div>` : ''}
+      ${j.stage === 'qc' ? `<button class="btn warn" style="margin-top:10px;width:100%" data-act="qcFail" data-job="${esc(j.id)}">Failed: send back</button>` : ''}
       ${si > 0 ? `<button class="btn sm" style="margin-top:10px" data-act="back" data-job="${esc(j.id)}">Undo: move back to ${STAGES[si - 1].label}</button>` : ''}
       <div style="margin-top:12px">${Object.entries(STEP_NAMES).map(([k, name]) => {
         const s = j.steps?.[k] || {}, now = st.step === k;
@@ -675,7 +744,7 @@ function jobForm(j) {
     </div>
     <p class="alert" id="formErr"></p>
     <p class="muted" id="saveMsg" style="font-weight:600"></p>
-    <p class="muted" style="font-size:12px">Page version 11</p>
+    <p class="muted" style="font-size:12px">Page version 12</p>
     <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
   </form>`;
 }
@@ -745,7 +814,7 @@ VIEWS.tv = () => {
   return `<div class="tvh"><h1>Service board</h1><div class="clock">${clock(Date.now())}</div></div>
     <div class="tvsub"><span><b>${open.length}</b>cars in</span><span><b>${open.filter(isLate).length}</b>running late</span>
       <span><b>${keys.length}</b>key set${keys.length === 1 ? '' : 's'} out${over ? ` (${over} over 2 h)` : ''}</span><span><b>${collectedToday()}</b>collected today</span></div>
-    <div class="tvcols">${STAGES.slice(0, 5).map(col).join('')}</div>
+    <div class="tvcols">${STAGES.slice(0, 6).map(col).join('')}</div>
     <a class="btn sm tvexit" href="#home">Exit TV mode</a>`;
 };
 
@@ -758,17 +827,19 @@ async function advance(j) {
   if (!needMe()) return;
   const si = stageIdx(j.stage), st = STAGES[si];
   if (!st.next) return;
+  if (j.approval) { toast('Waiting on customer approval: mark it approved or declined first', true); return; }
   const now = Date.now(), nextStage = STAGES[si + 1];
   const up = { stage: nextStage.id, stageAt: now };
   if (j.stage === 'booked') up.started = { by: S.me, at: now };
   if (st.step) up.steps = { [st.step]: { by: S.me, at: now } };
+  if (j.stage === 'qc') up.qcFail = null;   // passed, so any earlier fail is resolved
   if (st.loc && st.loc !== j.loc) {
     up.loc = st.loc;
     up.moves = { [newId('m')]: { from: j.loc || null, to: st.loc, by: S.me, at: now, why: nextStage.label } };
   }
   if (nextStage.id === 'collected') {
     // Customer drove away: keys go with them and the key tag is free again.
-    up.loc = ''; up.keyOut = null; up.tag = null; up.keyBox = null; up.waiting = false;
+    up.loc = ''; up.keyOut = null; up.tag = null; up.keyBox = null; up.waiting = false; up.approval = null;
     up.moves = { [newId('m')]: { from: j.loc || null, to: 'Collected by customer', by: S.me, at: now, why: 'Collected' } };
     up.keyLog = { [newId('k')]: { act: 'customer', by: S.me, at: now } };
   }
@@ -814,6 +885,37 @@ const ACT = {
     if (prev.id === 'booked') up.started = null;
     if (j.stage === 'ready') up.told = null;
     write('jobs/' + j.id, (r) => r.update(up));
+  },
+  // Extra work found: the car waits until the customer says yes or no.
+  askApproval: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    const r = await askNote(`What does ${j.rego}'s customer need to approve?`, { placeholder: 'e.g. Front brake pads and rotors, $640 quoted', okLabel: 'Waiting on customer', need: true });
+    if (!r) return;
+    const now = Date.now();
+    if (await write('jobs/' + j.id, (x) => x.update({ approval: { by: S.me, at: now, note: r.note }, apprLog: { [newId('a')]: { act: 'ask', by: S.me, at: now, note: r.note } } })))
+      toast(`${j.rego}: waiting on customer approval`);
+  },
+  approve: async (d, b) => {
+    const j = S.jobs[d.job]; if (!j || !j.approval || !needMe()) return;
+    const yes = b.dataset.yes === '1', now = Date.now();
+    if (await write('jobs/' + j.id, (x) => x.update({ approval: null, apprLog: { [newId('a')]: { act: yes ? 'yes' : 'no', by: S.me, at: now, note: j.approval.note } } })))
+      toast(`${j.rego}: customer ${yes ? 'approved the extra work' : 'declined the extra work'}`);
+  },
+  // Quality check failed: send the car back to a step, with what needs fixing.
+  qcFail: async (d) => {
+    const j = S.jobs[d.job]; if (!j || j.stage !== 'qc' || !needMe()) return;
+    const r = await askNote(`${j.rego} failed the quality check. What needs fixing?`, {
+      placeholder: 'e.g. Water marks on the bonnet', okLabel: 'Send back', need: true,
+      choices: [['detail', 'Detail'], ['wash', 'Wash'], ['service', 'Service (workshop)']] });
+    if (!r) return;
+    const to = r.choice, ti = stageIdx(to), now = Date.now();
+    const up = { stage: to, stageAt: now, qcFail: { by: S.me, at: now, note: r.note, to }, steps: {},
+      qcLog: { [newId('q')]: { by: S.me, at: now, note: r.note, to } } };   // kept for history after a later pass
+    // That step and every step after it have to be done again.
+    STAGES.slice(ti, stageIdx('qc') + 1).forEach((s) => { if (s.step) up.steps[s.step] = { by: null, at: null }; });
+    const loc = STAGES[ti - 1]?.loc;
+    if (loc && loc !== j.loc) { up.loc = loc; up.moves = { [newId('m')]: { from: j.loc || null, to: loc, by: S.me, at: now, why: 'Failed quality check' } }; }
+    if (await write('jobs/' + j.id, (x) => x.update(up))) toast(`${j.rego} sent back to ${stageOf(to).label}`);
   },
   toggleWait: async (d) => {
     const j = S.jobs[d.job]; if (!j || !needMe()) return;
@@ -950,7 +1052,7 @@ const FORMS = {
       const now = Date.now(), nid = newId('j'), loc = val('fLocSel') || null;
       Object.assign(job, {
         stage: 'booked', stageAt: now, created: now, bookedBy: S.me, loc, photo: job.photo || null,
-        steps: { service: { to: null }, wash: { to: null }, detail: { to: null } }, started: null, told: null,
+        steps: { service: { to: null }, wash: { to: null }, detail: { to: null }, qc: { to: null } }, started: null, told: null, approval: null, qcFail: null,
         keyOut: null, keyLog: {}, moves: loc ? { [newId('m')]: { from: null, to: loc, by: S.me, at: now, why: 'Booked in' } } : {},
       });
       if (await saved(write('jobs/' + nid, (r) => r.set(job)))) { S.draft = null; toast(`${job.rego} booked in${photoNote}`, !!photoNote); go('car-' + nid); return; }
