@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Staff · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <!-- Admin only: add, edit (name / role / reset PIN) and remove staff. -->
+  <main class="mx-auto max-w-3xl p-4 space-y-4">
+    <h1 class="text-xl font-bold">Staff</h1>
+
+    <form id="form" class="bg-white rounded-xl shadow p-4 space-y-3">
+      <h2 id="formTitle" class="font-semibold">Add staff member</h2>
+      <input type="hidden" name="id" />
+      <input name="name" required placeholder="Name" class="w-full rounded-lg border border-slate-300 p-3" />
+      <div class="grid grid-cols-2 gap-3">
+        <select name="role" class="rounded-lg border border-slate-300 p-3"></select>
+        <input name="pin" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="4-digit PIN"
+               class="rounded-lg border border-slate-300 p-3" />
+      </div>
+      <p id="pinHint" class="hidden text-xs text-slate-500">Leave PIN blank to keep the current one.</p>
+      <p id="error" class="text-red-600"></p>
+      <div class="flex gap-2">
+        <button class="flex-1 rounded-lg bg-blue-600 text-white py-3 font-semibold">Save</button>
+        <button type="button" id="cancelBtn" class="hidden rounded-lg border border-slate-300 px-4">Cancel</button>
+      </div>
+    </form>
+
+    <ul id="list" class="bg-white rounded-xl shadow divide-y"></ul>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    let user, staff = [];
+
+    async function start() {
+      user = await initPage('staff');
+      if (user.role !== 'admin') {
+        document.querySelector('main').innerHTML = '<p class="text-center py-10">Admins only.</p>';
+        return;
+      }
+      const meta = await api('/api/meta');
+      form.role.innerHTML = meta.roles.map((r) => `<option value="${r}">${roleLabel(r)}</option>`).join('');
+      form.role.value = 'yard';
+      load();
+    }
+
+    async function load() {
+      staff = await api('/api/staff');
+      document.getElementById('list').innerHTML = staff.map((s) => `
+        <li class="flex items-center justify-between p-3">
+          <div>
+            <div class="font-semibold">${esc(s.name)}${s.id === user.id ? ' <span class="text-xs text-slate-500">(you)</span>' : ''}</div>
+            <div class="text-sm text-slate-500">${roleLabel(s.role)}</div>
+          </div>
+          <div class="flex gap-2">
+            <button data-edit="${s.id}" class="rounded border border-slate-300 px-3 py-1 text-sm">Edit</button>
+            ${s.id === user.id ? '' : `<button data-del="${s.id}" class="rounded border border-red-300 text-red-700 px-3 py-1 text-sm">Remove</button>`}
+          </div>
+        </li>`).join('');
+
+      document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => edit(Number(b.dataset.edit))));
+      document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => remove(Number(b.dataset.del))));
+    }
+
+    function edit(id) {
+      const s = staff.find((x) => x.id === id);
+      form.id.value = s.id;
+      form.name.value = s.name;
+      form.role.value = s.role;
+      form.pin.value = '';
+      form.pin.required = false;
+      document.getElementById('formTitle').textContent = `Edit ${s.name}`;
+      document.getElementById('pinHint').classList.remove('hidden');
+      document.getElementById('cancelBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetForm() {
+      form.reset();
+      form.id.value = '';
+      form.role.value = 'yard';
+      form.pin.required = true;
+      document.getElementById('formTitle').textContent = 'Add staff member';
+      document.getElementById('pinHint').classList.add('hidden');
+      document.getElementById('cancelBtn').classList.add('hidden');
+      document.getElementById('error').textContent = '';
+    }
+    document.getElementById('cancelBtn').onclick = resetForm;
+    form.pin.required = true;
+
+    async function remove(id) {
+      const s = staff.find((x) => x.id === id);
+      if (!confirm(`Remove ${s.name}? They will no longer be able to log in.`)) return;
+      try {
+        await api('/api/staff/' + id, { method: 'DELETE' });
+        toast(`${s.name} removed`);
+        load();
+      } catch (e) { toast(e.message, true); }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = { name: form.name.value, role: form.role.value, pin: form.pin.value };
+      try {
+        if (form.id.value) await api('/api/staff/' + form.id.value, { method: 'PATCH', body });
+        else await api('/api/staff', { method: 'POST', body });
+        toast('Saved');
+        resetForm();
+        load();
+      } catch (err) {
+        document.getElementById('error').textContent = err.message;
+      }
+    });
+
+    start();
+  </script>
+</body>
+</html>

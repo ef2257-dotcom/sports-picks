@@ -1,0 +1,19 @@
+{
+  "name": "yard-manager",
+  "version": "1.0.0",
+  "description": "Yard Manager - internal yard & detailing app for a car dealership",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node db/seed.js --reset"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "multer": "^2.5.0",
+    "qrcode": "^1.5.4"
+  },
+  "private": true
+}

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Car · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <!-- One car: details, status, location. Later phases add checklist, keys and history here. -->
+  <main class="mx-auto max-w-3xl p-4 space-y-4">
+    <a href="/cars.html" onclick="if (history.length > 1) { history.back(); return false; }"
+       class="text-blue-600 text-sm">← Back to cars</a>
+
+    <!-- Details card -->
+    <section id="details" class="bg-white rounded-xl shadow overflow-hidden"></section>
+
+    <!-- Status -->
+    <section class="bg-white rounded-xl shadow p-4">
+      <h2 class="font-semibold mb-2">Status</h2>
+      <div id="statusBtns" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+    </section>
+
+    <!-- Location / move -->
+    <section class="bg-white rounded-xl shadow p-4">
+      <h2 class="font-semibold mb-2">Move car</h2>
+      <form id="moveForm" class="space-y-2">
+        <select name="location_id" required class="w-full rounded-lg border border-slate-300 p-3"></select>
+        <input name="reason" placeholder="Reason (e.g. detailing, test drive)"
+               class="w-full rounded-lg border border-slate-300 p-3" />
+        <button class="w-full rounded-lg bg-slate-800 text-white py-3 font-semibold">Move</button>
+      </form>
+    </section>
+
+    <div id="adminActions" class="hidden">
+      <button id="deleteBtn" class="w-full rounded-lg border border-red-300 text-red-700 py-3">Delete car</button>
+    </div>
+  </main>
+
+  <script>
+    const carId = qs('id');
+    let user, meta, car;
+
+    async function start() {
+      user = await initPage('cars');
+      meta = await api('/api/meta');
+      if (user.role === 'admin') document.getElementById('adminActions').classList.remove('hidden');
+      await load();
+    }
+
+    async function load() {
+      try {
+        car = await api('/api/cars/' + carId);
+      } catch (e) {
+        document.querySelector('main').innerHTML = `<p class="text-center py-10">${esc(e.message)}</p>`;
+        return;
+      }
+      document.title = `${car.stock_no} · Yard Manager`;
+      renderDetails();
+      renderStatus();
+      renderMove();
+    }
+
+    function renderDetails() {
+      const row = (label, value) =>
+        `<div><dt class="text-xs text-slate-500">${label}</dt><dd class="font-medium">${esc(value || '—')}</dd></div>`;
+      document.getElementById('details').innerHTML = `
+        ${car.photo_path ? `<img src="${esc(car.photo_path)}" alt="" class="w-full max-h-72 object-cover" />` : ''}
+        <div class="p-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-lg font-bold">${esc(car.stock_no)}</span>
+            ${statusBadge(car.status)}
+          </div>
+          <h1 class="text-xl font-bold">${esc(car.year || '')} ${esc(car.make)} ${esc(car.model)}</h1>
+          <p class="text-slate-600 mb-3">📍 ${esc(car.location_name || 'No location')}</p>
+          <dl class="grid grid-cols-2 gap-3 text-sm">
+            ${row('Type', typeLabel(car.type))}
+            ${row('Colour', car.colour)}
+            ${row('Rego', car.rego)}
+            ${row('VIN', car.vin)}
+            ${row('Added', fmtDateTime(car.created_at))}
+            ${row('Status since', timeAgo(car.status_changed_at))}
+          </dl>
+          <a href="/car-new.html?id=${car.id}" class="mt-4 block text-center rounded-lg border border-slate-300 py-2">✏️ Edit details</a>
+        </div>`;
+    }
+
+    function renderStatus() {
+      const box = document.getElementById('statusBtns');
+      box.innerHTML = meta.statuses.map((s) => `
+        <button data-s="${esc(s)}" class="rounded-lg py-2 text-sm font-semibold border
+          ${s === car.status ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-slate-300'}">${esc(s)}</button>`
+      ).join('');
+      box.querySelectorAll('button').forEach((b) => (b.onclick = async () => {
+        if (b.dataset.s === car.status) return;
+        try {
+          await api(`/api/cars/${carId}/status`, { method: 'POST', body: { status: b.dataset.s } });
+          toast(`Status: ${b.dataset.s}`);
+          load();
+        } catch (e) { toast(e.message, true); }
+      }));
+    }
+
+    function renderMove() {
+      const sel = document.querySelector('#moveForm [name=location_id]');
+      sel.innerHTML = meta.locations
+        .map((l) => `<option value="${l.id}" ${l.id === car.location_id ? 'selected' : ''}>${esc(l.name)}</option>`)
+        .join('');
+    }
+
+    document.getElementById('moveForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (Number(f.location_id.value) === car.location_id) return toast('Car is already there', true);
+      try {
+        await api(`/api/cars/${carId}/location`, {
+          method: 'POST',
+          body: { location_id: f.location_id.value, reason: f.reason.value },
+        });
+        f.reason.value = '';
+        toast('Car moved');
+        load();
+      } catch (err) { toast(err.message, true); }
+    });
+
+    document.getElementById('deleteBtn').onclick = async () => {
+      if (!confirm(`Delete ${car.stock_no}? This also deletes its history.`)) return;
+      try {
+        await api('/api/cars/' + carId, { method: 'DELETE' });
+        location.href = '/cars.html';
+      } catch (e) { toast(e.message, true); }
+    };
+
+    start();
+  </script>
+</body>
+</html>
