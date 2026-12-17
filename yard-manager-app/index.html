@@ -543,7 +543,7 @@ VIEWS.car = (id) => {
           <label>Reason<select id="mvWhy">${REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
         </div>
         <input id="mvNote" placeholder="Note (optional)" style="margin-top:10px" aria-label="Note">
-        <button class="btn pri" style="margin-top:10px;width:100%">Move car</button>
+        <button type="button" class="btn pri" style="margin-top:10px;width:100%" data-act="submit">Move car</button>
       </form>
     </section>` : ''}
 
@@ -629,7 +629,7 @@ function jobForm(j) {
         : '<p class="small mut" style="margin:4px 0">Photo upload isn\'t available for your access level.</p>'}
     </div>
     <p class="alert" id="formErr"></p>
-    <button class="btn pri big" id="saveJob">${j ? 'Save' : 'Book in'}</button>
+    <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
   </form>`;
 }
 VIEWS.add = () => `<div class="wrap"><h1 style="margin:8px 0 12px">Book in a car</h1>${jobForm(null)}</div>`;
@@ -665,7 +665,7 @@ VIEWS.admin = () => {
       <form data-form="addStaff" class="grid2" style="margin-top:12px">
         <input id="sName" placeholder="Name" required aria-label="New staff name">
         <select id="sRole" aria-label="Role">${Object.entries(ROLES).map(([k, l]) => `<option value="${k}" ${k === 'yard' ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        <button class="btn pri" style="grid-column:1/-1">Add staff member</button>
+        <button type="button" class="btn pri" style="grid-column:1/-1" data-act="submit">Add staff member</button>
       </form>
     </section>
     <section class="card"><h2>Ready message</h2>
@@ -673,7 +673,7 @@ VIEWS.admin = () => {
       <form data-form="settings" class="grid2">
         <label>Dealership name<input id="setDealer" value="${esc(S.settings.dealer || '')}" placeholder="e.g. your dealership's name"></label>
         <label>Extra line<input id="setExtra" value="${esc(S.settings.extra || '')}" placeholder="e.g. Service desk open until 5:30pm"></label>
-        <button class="btn pri" style="grid-column:1/-1">Save message</button>
+        <button type="button" class="btn pri" style="grid-column:1/-1" data-act="submit">Save message</button>
       </form>
       <p class="small mut">Preview: ${esc(readyMsg({ customer: 'Olivia Grant', model: 'GLC 300 4MATIC', rego: '1ABC234' }))}</p>
     </section>
@@ -732,6 +732,9 @@ const ACT = {
   pickMe: () => renderPicker(true),
   setMe: (d) => { S.me = d.id; try { localStorage.setItem('ym-me', d.id); } catch {} $('#modal').innerHTML = ''; render(); },
   closeModal: (d) => { $('#modal').innerHTML = ''; if (d.go) go(d.go); },
+  // Save buttons: run the form's handler directly. Some screens (like the
+  // Claude phone app) block normal form submission, so nothing relies on it.
+  submit: (d, b) => { const f = b.closest('form'); if (f && FORMS[f.dataset.form]) FORMS[f.dataset.form](f); },
   filterStage: (d) => { S.ui.stage = d.s; go('cars'); },
   dismiss: (d) => { S.alerts = S.alerts.filter((x) => x !== d.job); renderAlerts(); if (d.open) go('car-' + d.job); },
   copyMsg: async (d) => {
@@ -892,7 +895,7 @@ const FORMS = {
     if (await write('config/settings', (r) => r.set(data))) toast('Message saved');
   },
   addStaff: async () => {
-    const name = $('#sName').value.trim(), role = $('#sRole').value; if (!name) return;
+    const name = $('#sName').value.trim(), role = $('#sRole').value; if (!name) return toast('Type a name first', true);
     if (activeStaff().some((s) => s.name.toLowerCase() === name.toLowerCase())) return toast('Someone already has that name', true);
     if (await write('staff/' + newId('s'), (r) => r.set({ name, role, active: true }))) { $('#sName').value = ''; toast(`${name} added`); }
   },
@@ -903,6 +906,8 @@ document.addEventListener('change', (e) => { const t = e.target; if (t.dataset &
 document.addEventListener('input', (e) => { if (e.target.id === 'q') { S.ui.q = e.target.value; updateList(); } });
 document.addEventListener('submit', (e) => { const f = e.target; if (FORMS[f.dataset.form]) { e.preventDefault(); FORMS[f.dataset.form](f); } });
 addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
+addEventListener('error', (e) => toast('Something went wrong: ' + (e.message || 'unknown error'), true));
+addEventListener('unhandledrejection', (e) => toast('Something went wrong: ' + (e.reason?.message || e.reason || 'unknown error'), true));
 
 // =========================================================================
 // Connect to the shared data and start
