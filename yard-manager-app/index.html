@@ -147,7 +147,8 @@ body.tv header.top,body.tv nav.tabs{display:none}
                    steps:{ service|wash|detail|collected: { to, by, at } },
                    moves:{ id:{ from, to, by, at, why } },
                    told:{ by, at } | null,   (customer told the car is ready)
-                   keyOut:{ by, at } | null, keyLog:{ id:{ act, by, at } } }
+                   keyOut:{ by, at } | null, keyBox: one of KEY_BOXES (where the keys are when not out),
+                   keyLog:{ id:{ act, by, at, box } } }
      config/settings { dealer, extra }   (wording of the ready message)
    Times are milliseconds (Date.now()). "to"/"by" are staff ids.
    ========================================================================= */
@@ -166,6 +167,9 @@ const STEP_NAMES = { service: 'Service', wash: 'Wash', detail: 'Detail' };
 const stageIdx = (id) => Math.max(0, STAGES.findIndex((s) => s.id === id));
 const stageOf = (id) => STAGES[stageIdx(id)];
 const ROLES = { admin: 'Manager', advisor: 'Service advisor', tech: 'Technician', yard: 'Wash / detail' };
+// The three key boxes. Keys are either in one of these or with a person.
+const KEY_BOXES = ['Service drop-off', 'Basement', 'Workshop'];
+const boxName = (j) => (j.keyBox ? `${j.keyBox} key box` : 'a key box');
 const LOCS = ['Service Drop-off', 'Workshop', 'Wash Bay', 'Detail Bay', 'Customer Pickup', 'Back Lot', 'Out on Road Test'];
 const REASONS = ['Service', 'Road test', 'Wash', 'Detail', 'Ready for pickup', 'Parking', 'Other'];
 const TAG_COUNT = 60;           // numbered key tags 1..60
@@ -486,7 +490,7 @@ VIEWS.car = (id) => {
     ...(j.told?.at ? [{ at: j.told.at, t: 'Customer told the car is ready', d: esc(staffName(j.told.by)) }] : []),
     ...Object.entries(j.steps || {}).filter(([, s]) => s && s.at).map(([k, s]) => ({ at: s.at, t: k === 'collected' ? 'Collected by customer' : `${STEP_NAMES[k]} done`, d: esc(staffName(s.by)) })),
     ...Object.values(j.moves || {}).map((m) => ({ at: m.at, t: `Moved ${m.from ? esc(m.from) + ' → ' : 'to '}${esc(m.to || '—')}`, d: `${esc(m.why || '')}${m.why ? ' · ' : ''}${esc(staffName(m.by))}` })),
-    ...Object.values(j.keyLog || {}).map((k) => ({ at: k.at, t: { take: 'Keys taken', return: 'Keys returned', customer: 'Keys handed to customer' }[k.act] || 'Keys', d: esc(staffName(k.by)) })),
+    ...Object.values(j.keyLog || {}).map((k) => ({ at: k.at, t: { take: 'Keys taken', return: k.box ? `Keys put in ${esc(k.box)} key box` : 'Keys returned', customer: 'Keys handed to customer', box: `Keys noted in ${esc(k.box || '')} key box` }[k.act] || 'Keys', d: esc(staffName(k.by)) })),
   ].sort((a, b) => b.at - a.at);
 
   return `<div class="wrap">
@@ -557,12 +561,13 @@ VIEWS.car = (id) => {
 function keyPanel(j, big) {
   if (!isOpen(j)) return `<div class="keybox"><b>With the customer</b></div>`;
   const k = j.keyOut;
-  const state = !k ? `<div class="keybox"><b>Keys are in</b><div class="small">In the key box${j.tag ? ` on tag ${esc(j.tag)}` : ''}</div></div>`
+  const state = !k ? `<div class="keybox"><b>Keys in ${esc(boxName(j))}</b><div class="small">${j.tag ? `On tag ${esc(j.tag)}` : 'No key tag'}</div></div>`
     : `<div class="keybox ${keyOver(j) ? 'over' : 'out'}"><b>With ${esc(staffName(k.by))}</b>
        <div class="small">Since ${clock(k.at)} · ${dur(Date.now() - k.at)}${keyOver(j) ? ' · over 2 hours' : ''}</div></div>`;
   const cls = big ? 'btn pri big' : 'btn pri';
   const btns = !k ? `<button class="${cls}" data-act="keyTake" data-job="${esc(j.id)}">Take keys</button>`
-    : `<button class="${cls}" data-act="keyReturn" data-job="${esc(j.id)}">Return keys</button>
+    : `<div style="flex-basis:100%;font-weight:600">Put the keys back in:</div>
+       ${KEY_BOXES.map((bx) => `<button class="${cls}" data-act="keyReturn" data-box="${esc(bx)}" data-job="${esc(j.id)}">${esc(bx)}</button>`).join('')}
        ${k.by === S.me ? '' : `<button class="${big ? 'btn big' : 'btn'}" data-act="keyTake" data-job="${esc(j.id)}">Take them over from ${esc(staffName(k.by))}</button>`}`;
   return `${state}<div style="margin-top:12px;display:${big ? 'grid' : 'flex'};flex-wrap:wrap;gap:10px">${btns}</div>`;
 }
@@ -591,7 +596,12 @@ VIEWS.keys = () => {
   return `<div class="wrap">
     <h1 style="margin:8px 0 4px">Keys</h1>
     <p class="mut" style="margin-top:0">${out.length} set${out.length === 1 ? '' : 's'} out${over ? ` · <span class="alert">${over} over 2 hours</span>` : ''} · ${used} of ${TAG_COUNT} tags in use</p>
-    <section class="card">${keyList(out)}</section>
+    <section class="card"><h2>Out with staff</h2>${keyList(out)}</section>
+    ${KEY_BOXES.map((bx) => {
+      const inBox = open.filter((j) => !j.keyOut && (j.keyBox || KEY_BOXES[0]) === bx).sort((a, b) => (a.rego > b.rego ? 1 : -1));
+      return `<section class="card"><h2>${esc(bx)} key box · ${inBox.length}</h2>${inBox.length
+        ? `<ul class="list">${inBox.map((j) => jobRow(j, j.tag ? 'Tag ' + esc(j.tag) : 'No tag')).join('')}</ul>` : '<p class="mut">Empty.</p>'}</section>`;
+    }).join('')}
     <section class="card"><h2>Key tags</h2>
       <p class="small mut" style="margin-top:0">Print the tags once and reuse them. When a car is booked in, pick a free tag number.
       Scanning a tag with a phone camera opens the car it's on, with Take and Return keys buttons. The tag is freed when the customer collects.</p>
@@ -622,6 +632,7 @@ function jobForm(j) {
       <label>VIN<input id="fVin" maxlength="20" value="${v('vin')}" autocapitalize="characters"></label>
     </div>
     <label style="margin-top:10px">Work requested<textarea id="fNotes" placeholder="e.g. Service B, front brake pads, check rattle">${v('notes')}</textarea></label>
+    <label style="margin-top:10px">Keys are in<select id="fKeyBox">${KEY_BOXES.map((b) => `<option ${(j?.keyBox || KEY_BOXES[0]) === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></label>
     ${j ? '' : `<label style="margin-top:10px">Parked at<select id="fLocSel">${LOCS.map((l) => `<option>${esc(l)}</option>`).join('')}</select></label>`}
     <div style="margin-top:10px">
       <label for="fPhoto">Check-in photo (optional, e.g. existing damage)</label>
@@ -631,7 +642,7 @@ function jobForm(j) {
     </div>
     <p class="alert" id="formErr"></p>
     <p class="muted" id="saveMsg" style="font-weight:600"></p>
-    <p class="muted" style="font-size:12px">Page version 9</p>
+    <p class="muted" style="font-size:12px">Page version 10</p>
     <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
   </form>`;
 }
@@ -641,7 +652,7 @@ VIEWS.edit = (id) => {
   if (!j) return `<div class="wrap"><p class="empty">${S.jobsLoaded ? 'Car not found.' : 'Loading…'}</p></div>`;
   return `<div class="wrap"><p><a href="#car-${esc(id)}">Back to car</a></p><h1 style="margin:8px 0 12px">Edit ${esc(j.rego)}</h1>${jobForm(j)}</div>`;
 };
-const FORM_FIELDS = ['fRego', 'fTag', 'fMake', 'fModel', 'fCustomer', 'fPhone', 'fJobNo', 'fDue', 'fColour', 'fVin', 'fNotes', 'fLocSel'];
+const FORM_FIELDS = ['fRego', 'fTag', 'fMake', 'fModel', 'fCustomer', 'fPhone', 'fJobNo', 'fDue', 'fColour', 'fVin', 'fNotes', 'fLocSel', 'fKeyBox'];
 function readDraft() {
   const { v, id } = route();
   if (v !== 'add' && v !== 'edit') return S.draft;
@@ -724,7 +735,7 @@ async function advance(j) {
   }
   if (nextStage.id === 'collected') {
     // Customer drove away: keys go with them and the key tag is free again.
-    up.loc = ''; up.keyOut = null; up.tag = null;
+    up.loc = ''; up.keyOut = null; up.tag = null; up.keyBox = null;
     up.moves = { [newId('m')]: { from: j.loc || null, to: 'Collected by customer', by: S.me, at: now, why: 'Collected' } };
     up.keyLog = { [newId('k')]: { act: 'customer', by: S.me, at: now } };
   }
@@ -786,7 +797,8 @@ const ACT = {
   },
   keyReturn: async (d) => {
     const j = S.jobs[d.job]; if (!j || !needMe()) return;
-    if (await write('jobs/' + j.id, (r) => r.update({ keyOut: null, keyLog: { [newId('k')]: { act: 'return', by: S.me, at: Date.now() } } }))) toast(`Keys for ${j.rego} returned`);
+    const box = KEY_BOXES.includes(d.box) ? d.box : KEY_BOXES[0];
+    if (await write('jobs/' + j.id, (r) => r.update({ keyOut: null, keyBox: box, keyLog: { [newId('k')]: { act: 'return', by: S.me, at: Date.now(), box } } }))) toast(`Keys for ${j.rego} are in the ${box} key box`);
   },
   tags: async () => {
     const tag = (n) => `<div class="t">${qrSvg(`${APP_URL}#tag-${n}`)}<div class="s">${n}</div><div>Key tag</div></div>`;
@@ -856,6 +868,7 @@ const FORMS = {
       rego: val('fRego').toUpperCase().replace(/\s+/g, ''), make: val('fMake'), model: val('fModel'),
       customer: val('fCustomer'), phone: val('fPhone'), jobNo: val('fJobNo'), colour: val('fColour'),
       vin: val('fVin').toUpperCase(), notes: val('fNotes'),
+      keyBox: KEY_BOXES.includes(val('fKeyBox')) ? val('fKeyBox') : KEY_BOXES[0],
       due: val('fDue') && !isNaN(new Date(val('fDue'))) ? new Date(val('fDue')).getTime() : null, tag: val('fTag') ? Number(val('fTag')) : null,
     };
     const clash = job.tag && tagJob(job.tag);
