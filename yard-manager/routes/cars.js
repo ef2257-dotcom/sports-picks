@@ -12,6 +12,7 @@ const multer = require('multer');
 const { db, CAR_TYPES, STATUSES } = require('../db/database');
 const { requireRole } = require('../middleware/auth');
 const { CAR_SELECT, getCar, setStatus, setLocation } = require('../lib/cars');
+const { createChecklist } = require('../lib/checklists');
 
 const router = express.Router();
 
@@ -133,6 +134,9 @@ router.post('/', upload.single('photo'), (req, res) => {
       VALUES (@stock_no, @vin, @rego, @make, @model, @year, @colour, @type, @photo_path)
     `).run({ ...car, photo_path: req.file ? `/uploads/${req.file.filename}` : null });
     const id = info.lastInsertRowid;
+
+    // Auto-create the prep checklist from the template for this car type.
+    createChecklist(id, car.type);
 
     // First location goes through setLocation so it shows in the movement log.
     if (req.body.location_id) setLocation(id, req.body.location_id, req.user.id, 'Arrived');

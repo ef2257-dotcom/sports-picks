@@ -10,9 +10,11 @@
  */
 const { db, STATUSES } = require('../db/database');
 
-/** Base SELECT for cars, joined to the location name. */
+/** Base SELECT for cars: location name + checklist progress. */
 const CAR_SELECT = `
-  SELECT c.*, l.name AS location_name
+  SELECT c.*, l.name AS location_name,
+    (SELECT COUNT(*) FROM checklist_items i WHERE i.car_id = c.id)                AS items_total,
+    (SELECT COUNT(*) FROM checklist_items i WHERE i.car_id = c.id AND i.done = 1) AS items_done
   FROM cars c
   LEFT JOIN locations l ON l.id = c.location_id
 `;

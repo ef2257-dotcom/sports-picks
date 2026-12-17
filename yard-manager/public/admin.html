@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Admin · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <!-- Admin menu: links to the manager-only pages. -->
+  <main class="mx-auto max-w-3xl p-4 space-y-3">
+    <h1 class="text-xl font-bold">Admin</h1>
+    <div id="links" class="grid gap-3"></div>
+  </main>
+  <script>
+    const LINKS = [
+      ['/staff.html', '👥', 'Staff', 'Add, edit and remove staff; reset PINs'],
+      ['/templates.html', '📋', 'Checklist templates', 'Prep steps for New, Used and Trade-in cars'],
+    ];
+    (async () => {
+      const user = await initPage('admin');
+      if (user.role !== 'admin') {
+        document.querySelector('main').innerHTML = '<p class="text-center py-10">Admins only.</p>';
+        return;
+      }
+      document.getElementById('links').innerHTML = LINKS.map(([href, icon, title, text]) => `
+        <a href="${href}" class="flex items-center gap-4 bg-white rounded-xl shadow p-4 active:bg-slate-50">
+          <span class="text-3xl">${icon}</span>
+          <span><span class="block font-semibold">${title}</span><span class="text-sm text-slate-500">${text}</span></span>
+        </a>`).join('');
+    })();
+  </script>
+</body>
+</html>

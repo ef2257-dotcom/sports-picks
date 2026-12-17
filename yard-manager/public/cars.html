@@ -83,7 +83,10 @@
               <div class="text-sm text-slate-600 truncate">
                 ${esc(c.colour || '')} · ${typeLabel(c.type)}${c.rego ? ' · ' + esc(c.rego) : ''}
               </div>
-              <div class="text-sm text-slate-500">📍 ${esc(c.location_name || 'No location')}</div>
+              <div class="flex items-center justify-between gap-2 text-sm text-slate-500">
+                <span class="truncate">📍 ${esc(c.location_name || 'No location')}</span>
+                ${c.items_total ? `<span class="flex-none ${c.items_done === c.items_total ? 'text-green-700' : ''}">✓ ${c.items_done}/${c.items_total}</span>` : ''}
+              </div>
             </div>
           </a>
         </li>`;

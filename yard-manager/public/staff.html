@@ -10,6 +10,7 @@
 <body class="bg-slate-100 min-h-screen">
   <!-- Admin only: add, edit (name / role / reset PIN) and remove staff. -->
   <main class="mx-auto max-w-3xl p-4 space-y-4">
+    <a href="/admin.html" class="text-blue-600 text-sm">← Admin</a>
     <h1 class="text-xl font-bold">Staff</h1>
 
     <form id="form" class="bg-white rounded-xl shadow p-4 space-y-3">
@@ -37,7 +38,7 @@
     let user, staff = [];
 
     async function start() {
-      user = await initPage('staff');
+      user = await initPage('admin');
       if (user.role !== 'admin') {
         document.querySelector('main').innerHTML = '<p class="text-center py-10">Admins only.</p>';
         return;

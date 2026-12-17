@@ -8,7 +8,7 @@
   <script src="/js/common.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen">
-  <!-- One car: details, status, location. Later phases add checklist, keys and history here. -->
+  <!-- One car: details, status, prep checklist, location. -->
   <main class="mx-auto max-w-3xl p-4 space-y-4">
     <a href="/cars.html" onclick="if (history.length > 1) { history.back(); return false; }"
        class="text-blue-600 text-sm">← Back to cars</a>
@@ -20,6 +20,22 @@
     <section class="bg-white rounded-xl shadow p-4">
       <h2 class="font-semibold mb-2">Status</h2>
       <div id="statusBtns" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+    </section>
+
+    <!-- Prep checklist: tick items off; assign to staff -->
+    <section class="bg-white rounded-xl shadow p-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="font-semibold">Prep checklist</h2>
+        <span id="progressText" class="text-sm text-slate-500"></span>
+      </div>
+      <div class="h-2 rounded-full bg-slate-200 mb-3 overflow-hidden">
+        <div id="progressBar" class="h-full bg-green-500 transition-all" style="width:0"></div>
+      </div>
+      <ul id="checklist" class="divide-y"></ul>
+      <form id="addItemForm" class="flex gap-2 mt-3">
+        <input name="label" placeholder="Add an extra step for this car…" class="flex-1 rounded-lg border border-slate-300 p-2 text-sm" />
+        <button class="rounded-lg bg-slate-200 px-3 text-sm font-semibold">Add</button>
+      </form>
     </section>
 
     <!-- Location / move -->
@@ -40,11 +56,11 @@
 
   <script>
     const carId = qs('id');
-    let user, meta, car;
+    let user, meta, car, staff = [];
 
     async function start() {
       user = await initPage('cars');
-      meta = await api('/api/meta');
+      [meta, staff] = await Promise.all([api('/api/meta'), api('/api/staff')]);
       if (user.role === 'admin') document.getElementById('adminActions').classList.remove('hidden');
       await load();
     }
@@ -60,7 +76,77 @@
       renderDetails();
       renderStatus();
       renderMove();
+      loadChecklist();
     }
+
+    // ------------------------------------------------------------------
+    // Checklist
+    // ------------------------------------------------------------------
+    async function loadChecklist() {
+      const items = await api('/api/checklists/car/' + carId);
+      const done = items.filter((i) => i.done).length;
+      document.getElementById('progressText').textContent = items.length ? `${done} of ${items.length} done` : 'No steps';
+      document.getElementById('progressBar').style.width = items.length ? `${(done / items.length) * 100}%` : '0';
+
+      const staffOptions = (selected) =>
+        `<option value="">Unassigned</option>` +
+        staff.map((s) => `<option value="${s.id}" ${s.id === selected ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+
+      document.getElementById('checklist').innerHTML = items.map((i) => `
+        <li class="py-2">
+          <div class="flex items-start gap-3">
+            <!-- Big tap target for gloved fingers -->
+            <button data-toggle="${i.id}" data-done="${i.done}" aria-label="Tick ${esc(i.label)}"
+              class="flex-none w-9 h-9 rounded-lg border-2 flex items-center justify-center text-xl
+              ${i.done ? 'bg-green-500 border-green-500 text-white' : 'border-slate-400'}">${i.done ? '✓' : ''}</button>
+            <div class="flex-1 min-w-0">
+              <div class="${i.done ? 'line-through text-slate-400' : 'font-medium'}">${esc(i.label)}</div>
+              ${i.done
+                ? `<div class="text-xs text-slate-500">✓ ${esc(i.done_by_name || '?')} · ${fmtDateTime(i.done_at)}</div>`
+                : `<select data-assign="${i.id}" class="mt-1 text-xs rounded border border-slate-300 p-1
+                     ${i.assigned_to === user.id ? 'bg-yellow-100' : ''}">${staffOptions(i.assigned_to)}</select>`}
+            </div>
+            ${user.role === 'admin' ? `<button data-del="${i.id}" class="text-slate-400 px-2" aria-label="Delete step">✕</button>` : ''}
+          </div>
+        </li>`).join('');
+
+      document.querySelectorAll('[data-toggle]').forEach((b) => (b.onclick = async () => {
+        b.disabled = true;
+        try {
+          const before = car.status;
+          const r = await api(`/api/checklists/items/${b.dataset.toggle}/toggle`, {
+            method: 'POST', body: { done: b.dataset.done !== '1' },
+          });
+          if (r.carStatus !== before) toast(`Car is now "${r.carStatus}"`);
+          load(); // refresh status + checklist
+        } catch (e) { toast(e.message, true); b.disabled = false; }
+      }));
+
+      document.querySelectorAll('[data-assign]').forEach((sel) => (sel.onchange = async () => {
+        try {
+          await api(`/api/checklists/items/${sel.dataset.assign}`, { method: 'PATCH', body: { assigned_to: sel.value || null } });
+          toast(sel.value ? `Assigned to ${sel.selectedOptions[0].text}` : 'Unassigned');
+          loadChecklist();
+        } catch (e) { toast(e.message, true); }
+      }));
+
+      document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+        if (!confirm('Delete this step from this car?')) return;
+        try { await api(`/api/checklists/items/${b.dataset.del}`, { method: 'DELETE' }); load(); }
+        catch (e) { toast(e.message, true); }
+      }));
+    }
+
+    document.getElementById('addItemForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      if (!f.label.value.trim()) return;
+      try {
+        await api(`/api/checklists/car/${carId}/items`, { method: 'POST', body: { label: f.label.value } });
+        f.label.value = '';
+        load();
+      } catch (err) { toast(err.message, true); }
+    });
 
     function renderDetails() {
       const row = (label, value) =>

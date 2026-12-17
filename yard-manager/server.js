@@ -66,6 +66,7 @@ app.get('/api/meta', (req, res) => {
 
 app.use('/api/staff', require('./routes/staff'));
 app.use('/api/cars', require('./routes/cars'));
+app.use('/api/checklists', require('./routes/checklists'));
 
 // Unknown API route -> JSON 404 (instead of an HTML page).
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

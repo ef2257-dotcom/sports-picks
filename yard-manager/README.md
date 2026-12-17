@@ -65,7 +65,7 @@ data/yard.db         the database (back this file up!)
 
 ## Build phases
 - [x] 1. Login + cars
-- [ ] 2. Prep checklists
+- [x] 2. Prep checklists
 - [ ] 3. Key tracker
 - [ ] 4. Movement log
 - [ ] 5. Dashboard + TV mode

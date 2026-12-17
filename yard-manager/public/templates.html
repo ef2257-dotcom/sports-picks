@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Checklist templates · Yard Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/js/common.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen">
+  <!--
+    Admin only: edit the prep steps that are copied onto each new car.
+    Changes apply to cars added from now on (existing cars keep their list).
+  -->
+  <main class="mx-auto max-w-3xl p-4 space-y-4">
+    <a href="/admin.html" class="text-blue-600 text-sm">← Admin</a>
+    <h1 class="text-xl font-bold">Checklist templates</h1>
+    <p class="text-sm text-slate-600">These steps are added to every new car of that type. Existing cars aren't changed.</p>
+
+    <!-- One tab per car type -->
+    <div id="tabs" class="grid grid-cols-3 gap-2"></div>
+
+    <section class="bg-white rounded-xl shadow p-4">
+      <ul id="list" class="divide-y"></ul>
+      <form id="addForm" class="flex gap-2 mt-3">
+        <input name="label" required placeholder="New step…" class="flex-1 rounded-lg border border-slate-300 p-3" />
+        <button class="rounded-lg bg-blue-600 text-white px-4 font-semibold">Add</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    let templates = [];
+    let currentType = 'new';
+    let carTypes = [];
+
+    async function start() {
+      const user = await initPage('admin');
+      if (user.role !== 'admin') {
+        document.querySelector('main').innerHTML = '<p class="text-center py-10">Admins only.</p>';
+        return;
+      }
+      carTypes = (await api('/api/meta')).carTypes;
+      load();
+    }
+
+    async function load() {
+      templates = await api('/api/checklists/templates');
+      render();
+    }
+
+    function render() {
+      document.getElementById('tabs').innerHTML = carTypes.map((t) => `
+        <button data-type="${t}" class="rounded-lg py-2 font-semibold border
+          ${t === currentType ? 'bg-blue-600 text-white border-blue-600' : 'bg-white border-slate-300'}">${typeLabel(t)}</button>`).join('');
+      document.querySelectorAll('[data-type]').forEach((b) => (b.onclick = () => { currentType = b.dataset.type; render(); }));
+
+      const steps = templates.filter((t) => t.car_type === currentType);
+      document.getElementById('list').innerHTML = steps.length ? steps.map((s, i) => `
+        <li class="flex items-center gap-2 py-2">
+          <div class="flex flex-col">
+            <button data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} class="px-2 disabled:opacity-20" aria-label="Move up">▲</button>
+            <button data-move="${i}" data-dir="1" ${i === steps.length - 1 ? 'disabled' : ''} class="px-2 disabled:opacity-20" aria-label="Move down">▼</button>
+          </div>
+          <span class="flex-1">${esc(s.label)}</span>
+          <button data-rename="${s.id}" class="rounded border border-slate-300 px-2 py-1 text-sm">Rename</button>
+          <button data-del="${s.id}" class="rounded border border-red-300 text-red-700 px-2 py-1 text-sm">Delete</button>
+        </li>`).join('') : '<li class="py-4 text-center text-slate-500">No steps yet.</li>';
+
+      // Move up/down: swap two steps and save the new order.
+      document.querySelectorAll('[data-move]').forEach((b) => (b.onclick = async () => {
+        const i = Number(b.dataset.move), j = i + Number(b.dataset.dir);
+        const ids = steps.map((s) => s.id);
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        await api('/api/checklists/templates/reorder', { method: 'POST', body: { car_type: currentType, ids } });
+        load();
+      }));
+
+      document.querySelectorAll('[data-rename]').forEach((b) => (b.onclick = async () => {
+        const s = steps.find((x) => x.id === Number(b.dataset.rename));
+        const label = prompt('Rename step', s.label);
+        if (!label || label === s.label) return;
+        try { await api('/api/checklists/templates/' + s.id, { method: 'PATCH', body: { label } }); load(); }
+        catch (e) { toast(e.message, true); }
+      }));
+
+      document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+        const s = steps.find((x) => x.id === Number(b.dataset.del));
+        if (!confirm(`Delete "${s.label}" from the ${typeLabel(currentType)} template?`)) return;
+        await api('/api/checklists/templates/' + s.id, { method: 'DELETE' });
+        load();
+      }));
+    }
+
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/checklists/templates', { method: 'POST', body: { car_type: currentType, label: e.target.label.value } });
+        e.target.reset();
+        load();
+      } catch (err) { toast(err.message, true); }
+    });
+
+    start();
+  </script>
+</body>
+</html>

@@ -114,7 +114,7 @@ async function initPage(activeTab) {
     { id: 'cars', href: '/cars.html', icon: '🚗', label: 'Cars' },
     { id: 'add', href: '/car-new.html', icon: '➕', label: 'Add car' },
   ];
-  if (user.role === 'admin') tabs.push({ id: 'staff', href: '/staff.html', icon: '👥', label: 'Staff' });
+  if (user.role === 'admin') tabs.push({ id: 'admin', href: '/admin.html', icon: '⚙️', label: 'Admin' });
 
   const header = document.createElement('header');
   header.className = 'sticky top-0 z-40 bg-slate-900 text-white';
