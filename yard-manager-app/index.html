@@ -404,10 +404,16 @@ const go = (h) => { location.hash = h; };
 function render() {
   S.pending = false;
   const { v, id } = route();
+  // Keep whatever is typed in the Book in / Edit form, so a live update from
+  // another device (or a trip to another tab) never wipes it.
+  captureForm();
+  const key = v === 'add' || v === 'edit' ? v + id : null;
+  if (S.draft && S.draft.key !== key && S.draft.key.startsWith('edit')) S.draft = null;   // left an edit without saving
   document.body.classList.toggle('tv', v === 'tv');
   renderMe(); renderTabs(v); renderBanner();
   $('#view').innerHTML = (VIEWS[v] || VIEWS.home)(id);
-  if (v === 'add' || v === 'edit') restoreDraft(v + id);
+  S.formKey = key;
+  if (key) restoreDraft(key);
   renderPicker();
 }
 /** Re-render on live data, but never while someone is typing in a field. */
@@ -744,8 +750,9 @@ function jobForm(j) {
     </div>
     <p class="alert" id="formErr"></p>
     <p class="muted" id="saveMsg" style="font-weight:600"></p>
-    <p class="muted" style="font-size:12px">Page version 12</p>
+    <p class="muted" style="font-size:12px">Page version 13</p>
     <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
+    ${j ? '' : '<button type="button" class="btn sm" style="margin-top:10px" data-act="clearForm">Clear form</button>'}
   </form>`;
 }
 VIEWS.add = () => `<div class="wrap"><h1 style="margin:8px 0 12px">Book in a car</h1>${jobForm(null)}</div>`;
@@ -755,16 +762,24 @@ VIEWS.edit = (id) => {
   return `<div class="wrap"><p><a href="#car-${esc(id)}">Back to car</a></p><h1 style="margin:8px 0 12px">Edit ${esc(j.rego)}</h1>${jobForm(j)}</div>`;
 };
 const FORM_FIELDS = ['fRego', 'fTag', 'fMake', 'fModel', 'fCustomer', 'fPhone', 'fJobNo', 'fDue', 'fColour', 'fVin', 'fNotes', 'fLocSel', 'fKeyBox', 'fSvc', 'fPayer'];
-function readDraft() {
-  const { v, id } = route();
-  if (v !== 'add' && v !== 'edit') return S.draft;
+/** Copy the form on screen into S.draft (values, the waiting tick box and any chosen photo). */
+function captureForm() {
+  if (!S.formKey || !$('#saveJob')) return;
   const f = {}; FORM_FIELDS.forEach((k) => { if ($('#' + k)) f[k] = $('#' + k).value; });
-  return { key: v + id, f };
+  S.draft = { key: S.formKey, f, wait: !!$('#fWait')?.checked, file: $('#fPhoto')?.files?.[0] || S.draft?.file || null };
 }
+/** For keeping the draft across page updates: same as above, without the photo. */
+function readDraft() { captureForm(); return S.draft ? { key: S.draft.key, f: S.draft.f, wait: S.draft.wait } : null; }
 function restoreDraft(key) {
   if (!S.draft || S.draft.key !== key) return;
   Object.entries(S.draft.f).forEach(([k, val]) => { if ($('#' + k)) $('#' + k).value = val; });
+  if ($('#fWait') && 'wait' in S.draft) $('#fWait').checked = !!S.draft.wait;
+  if (S.draft.file && $('#fPhoto')) {
+    try { const dt = new DataTransfer(); dt.items.add(S.draft.file); $('#fPhoto').files = dt.files; } catch {}
+  }
 }
+/** Forget the form once it has been saved, so the next Book in starts empty. */
+function clearDraft() { S.draft = null; S.formKey = null; }
 
 // ---- Admin: staff + clean-up -------------------------------------------------
 VIEWS.admin = () => {
@@ -917,6 +932,7 @@ const ACT = {
     if (loc && loc !== j.loc) { up.loc = loc; up.moves = { [newId('m')]: { from: j.loc || null, to: loc, by: S.me, at: now, why: 'Failed quality check' } }; }
     if (await write('jobs/' + j.id, (x) => x.update(up))) toast(`${j.rego} sent back to ${stageOf(to).label}`);
   },
+  clearForm: () => { clearDraft(); render(); toast('Form cleared'); },
   toggleWait: async (d) => {
     const j = S.jobs[d.job]; if (!j || !needMe()) return;
     if (await write('jobs/' + j.id, (r) => r.update({ waiting: !j.waiting }))) toast(j.waiting ? `${j.rego}: customer not waiting` : `${j.rego}: customer waiting, moved to the top`);
@@ -1024,7 +1040,8 @@ const FORMS = {
     };
     if (job.svcType === 'express' && !job.due && !old) job.due = Date.now() + EXPRESS_MIN * 60000;
     const clash = job.tag && tagJob(job.tag);
-    const err = !job.rego ? 'Rego is required' : !job.make || !job.model ? 'Make and model are required'
+    const err = !job.rego ? 'Rego is required'
+      : !old && job.due && job.due < Date.now() - 5 * 60000 ? 'The pickup time is in the past: check the date and time' : !job.make || !job.model ? 'Make and model are required'
       : Object.values(S.jobs).some((x) => x.id !== id && isOpen(x) && x.rego === job.rego) ? `${job.rego} is already booked in`
       : clash && clash.id !== id ? `Tag ${job.tag} is already on ${clash.rego}` : '';
     $('#formErr').textContent = err; saveMsg('');
@@ -1033,7 +1050,7 @@ const FORMS = {
     try {
 
     // 3) A photo problem never stops the car being saved.
-    const file = $('#fPhoto')?.files?.[0];
+    const file = $('#fPhoto')?.files?.[0] || S.draft?.file;
     let photoNote = '';
     if (file && assets) {
       saveMsg('Uploading the photo…');
@@ -1047,7 +1064,7 @@ const FORMS = {
     const slow = setTimeout(() => saveMsg('Still saving… the connection looks slow. Keep this page open.', true), 8000);
     const saved = (p) => p.finally(() => clearTimeout(slow));
     if (old) {
-      if (await saved(write('jobs/' + id, (r) => r.update(job)))) { S.draft = null; toast('Saved' + photoNote, !!photoNote); go('car-' + id); return; }
+      if (await saved(write('jobs/' + id, (r) => r.update(job)))) { clearDraft(); toast('Saved' + photoNote, !!photoNote); go('car-' + id); return; }
     } else {
       const now = Date.now(), nid = newId('j'), loc = val('fLocSel') || null;
       Object.assign(job, {
@@ -1055,7 +1072,7 @@ const FORMS = {
         steps: { service: { to: null }, wash: { to: null }, detail: { to: null }, qc: { to: null } }, started: null, told: null, approval: null, qcFail: null,
         keyOut: null, keyLog: {}, moves: loc ? { [newId('m')]: { from: null, to: loc, by: S.me, at: now, why: 'Booked in' } } : {},
       });
-      if (await saved(write('jobs/' + nid, (r) => r.set(job)))) { S.draft = null; toast(`${job.rego} booked in${photoNote}`, !!photoNote); go('car-' + nid); return; }
+      if (await saved(write('jobs/' + nid, (r) => r.set(job)))) { clearDraft(); toast(`${job.rego} booked in${photoNote}`, !!photoNote); go('car-' + nid); return; }
     }
     } catch (e) {
       $('#formErr').textContent = 'Could not save: ' + (e?.message || e); toast('Could not save the car', true);
@@ -1086,6 +1103,12 @@ const FORMS = {
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && ACT[b.dataset.act]) { e.preventDefault(); ACT[b.dataset.act](b.dataset, b); } });
 document.addEventListener('change', (e) => { const t = e.target; if (t.dataset && CHG[t.dataset.chg]) CHG[t.dataset.chg](t); });
 document.addEventListener('input', (e) => { if (e.target.id === 'q') { S.ui.q = e.target.value; updateList(); } });
+// Enter in a one-line field saves the form (the buttons don't use form submission; see ACT.submit).
+document.addEventListener('keydown', (e) => {
+  const t = e.target, f = t.closest && t.closest('form[data-form]');
+  if (e.key !== 'Enter' || !f || !FORMS[f.dataset.form] || t.tagName !== 'INPUT' || ['checkbox', 'file'].includes(t.type) || e.isComposing) return;
+  e.preventDefault(); const btn = f.querySelector('[data-act=submit]'); if (btn && !btn.disabled) FORMS[f.dataset.form](f);
+});
 document.addEventListener('submit', (e) => { const f = e.target; if (FORMS[f.dataset.form]) { e.preventDefault(); FORMS[f.dataset.form](f); } });
 addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
 addEventListener('error', (e) => toast('Something went wrong: ' + (e.message || 'unknown error'), true));
