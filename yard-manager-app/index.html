@@ -4,14 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Yard Manager</title>
-<meta name="claude:search" content="A phone-friendly yard and detailing tracker for a car dealership. Staff pick their name, add cars, tick off prep checklists, take and return keys by scanning QR key tags, and log every car movement. A dashboard shows status counts, cars stuck in prep, keys out and each person's tasks, with a big-screen TV board for the office. Similar to a stock board, prep tracker or key log.">
+<meta name="claude:search" content="A phone-friendly yard and detailing tracker for a Mercedes-Benz dealership. Staff pick their name, add cars, tick off prep checklists, take and return keys by scanning QR key tags, and log every car movement. A dashboard shows status counts, cars stuck in prep, keys out and each person's tasks, with a big-screen TV board for the office. Similar to a stock board, prep tracker or key log.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;
-  --g:#00463c;--g2:light-dark(#00664f,#2a9d7f);--lime:#e6f5c8;--coral:#ff6f59;
-  --bg:light-dark(#f4f7f5,#0b1613);--card:light-dark(#fff,#12221e);--ink:light-dark(#10201c,#e6efea);
-  --mut:light-dark(#5b6d67,#93a8a0);--line:light-dark(#dce5e1,#243731);--soft:light-dark(#eef3f0,#182b26)}
+  --g:#111418;--g2:light-dark(#2f5f9e,#7aa7e8);--lime:#d9dde2;--coral:#ff6f59;
+  --bg:light-dark(#f3f4f6,#0b0d10);--card:light-dark(#fff,#16191e);--ink:light-dark(#111418,#e9ecef);
+  --mut:light-dark(#5d646d,#9aa3ad);--line:light-dark(#dde1e6,#2a2f37);--soft:light-dark(#eceef1,#1d2128)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
@@ -97,7 +97,7 @@ nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
 #toast.err{background:var(--coral);color:#2a0c05}
 .empty{text-align:center;color:var(--mut);padding:28px 8px}
 /* TV mode: big board for the office screen */
-body.tv{padding:0;background:#062a24;color:#fff}
+body.tv{padding:0;background:#0b0d10;color:#fff}
 body.tv header.top,body.tv nav.tabs{display:none}
 .tvh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:20px 28px 8px}
 .tvh h1{font-size:44px}.tvh .clock{font:700 44px "Inter Tight";color:var(--lime)}
@@ -105,11 +105,11 @@ body.tv header.top,body.tv nav.tabs{display:none}
 .tvcounts b{font:700 30px "Inter Tight";color:#fff;margin-right:6px}
 .tvcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.8fr);gap:16px;padding:0 28px 28px}
 .tvcol h2{font-size:24px;color:var(--lime);border-bottom:3px solid #ffffff33;padding-bottom:8px}
-.tvcard{background:#0d3a32;border-radius:12px;padding:12px 14px;margin-top:10px}
+.tvcard{background:#1a1e24;border-radius:12px;padding:12px 14px;margin-top:10px}
 .tvcard .stock{font-size:22px}.tvcard div{font-size:17px}
 .tvcard.stuck{background:var(--coral);color:#2a0c05}
-.tvcard.stuck .bar{background:#0002}.tvcard .bar{background:#ffffff22;margin-top:8px}.tvcard .bar i{background:var(--lime)}
-.tvexit{position:fixed;right:12px;bottom:12px;opacity:.6;background:#0d3a32;color:#fff;border-color:#ffffff33}
+.tvcard.stuck .bar{background:#0002}.tvcard .bar{background:#ffffff22;margin-top:8px}.tvcard .bar i{background:#7aa7e8}
+.tvexit{position:fixed;right:12px;bottom:12px;opacity:.6;background:#1a1e24;color:#fff;border-color:#ffffff33}
 @media(max-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.seg{grid-template-columns:repeat(3,minmax(0,1fr))}.grid2.keep{grid-template-columns:1fr}}
 @media(max-width:1000px){.tvcols{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
@@ -146,16 +146,18 @@ body.tv header.top,body.tv nav.tabs{display:none}
 const STATUSES = ['Arrived', 'In Prep', 'Ready for Sale', 'Sold', 'Delivered'];
 const TYPES = { new: 'New', used: 'Used', trade: 'Trade-in' };
 const ROLES = { admin: 'Admin', sales: 'Sales', yard: 'Yard / detailing' };
-const LOCS = ['Front Lot', 'Back Lot', 'Workshop', 'Detail Bay', 'Panel Shop', 'Out on Test Drive'];
-const REASONS = ['Test drive', 'Detailing', 'Workshop / service', 'Panel repair', 'Photos', 'Display', 'Delivery', 'Other'];
+const LOCS = ['Showroom', 'Front Lot', 'Back Lot', 'Workshop', 'Detail Bay', 'Panel Shop', 'Handover Bay', 'Out on Test Drive'];
+const REASONS = ['Test drive', 'Detailing', 'Workshop / service', 'Panel repair', 'Photos', 'Showroom display', 'Handover', 'Delivery', 'Other'];
 const KEY_LIMIT = 2 * 3600e3;   // keys out longer than 2 hours are flagged
 const STUCK = 3 * 864e5;        // "In Prep" longer than 3 days is flagged
 const DEFAULT_TPL = {           // used only until config/templates exists
-  new: ['Remove plastics', 'Wash', 'Detail interior', 'Fuel check', 'Photos', 'Accessories fitted'],
-  used: ['Mechanical inspection', 'Roadworthy', 'Wash', 'Full detail', 'Paint touch-up', 'Photos'],
-  trade: ['Mechanical inspection', 'Roadworthy', 'Wash', 'Full detail', 'Paint touch-up', 'Photos'],
+  new: ['Remove transport film and covers', 'Pre-delivery inspection (PDI)', 'Software and navigation update', 'Wash', 'Detail interior', 'Fuel or charge check', 'Photos', 'Accessories fitted'],
+  used: ['Mechanical inspection', 'Service history check', 'Roadworthy', 'Wash', 'Full detail', 'Paint and wheel touch-up', 'Photos'],
+  trade: ['Mechanical inspection', 'Service history check', 'Roadworthy', 'Wash', 'Full detail', 'Paint and wheel touch-up', 'Photos'],
 };
 // The page's own claude.ai link: QR key tags open APP_URL#key-<carId>.
+const MODELS = ['A 250 Hatch', 'A 250 Sedan', 'CLA 250', 'C 300 Sedan', 'C 300 Estate', 'E 300 Sedan', 'S 500', 'GLA 250', 'GLB 250', 'GLC 300 4MATIC', 'GLC 300 Coupé',
+  'GLE 450 4MATIC', 'GLS 450', 'G 500', 'EQA 250+', 'EQB 300 4MATIC', 'EQE 350+ SUV', 'EQS 450+', 'AMG C 63 S E PERFORMANCE', 'AMG GT 63', 'Sprinter 319 CDI', 'Vito 119 CDI'];
 const APP_URL = 'https://claude.ai/artifact/JjjRA3WfE5wNRwHg7YSSSi';
 
 // ---- App state ------------------------------------------------------------
@@ -544,8 +546,9 @@ function carForm(c) {
     <div class="grid2" style="margin-top:10px">
       <label>Rego<input id="fRego" value="${v('rego')}" autocapitalize="characters"></label>
       <label>Year<input id="fYear" type="number" inputmode="numeric" min="1950" max="2100" value="${v('year')}"></label>
-      <label>Make *<input id="fMake" required value="${v('make')}"></label>
-      <label>Model *<input id="fModel" required value="${v('model')}"></label>
+      <label>Make *<input id="fMake" required value="${c ? v('make') : 'Mercedes-Benz'}"></label>
+      <label>Model *<input id="fModel" required list="models" value="${v('model')}"></label>
+      <datalist id="models">${MODELS.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
     </div>
     <label style="margin-top:10px">Colour<input id="fColour" value="${v('colour')}"></label>
     ${c ? '' : `<label style="margin-top:10px">Location<select id="fLocSel"><option value="">Not set</option>${LOCS.map((l) => `<option>${esc(l)}</option>`).join('')}</select></label>`}
@@ -623,7 +626,7 @@ VIEWS.tv = () => {
     const list = cars.filter((c) => c.status === s).sort((a, b) => (a.statusAt || 0) - (b.statusAt || 0));
     return `<div class="tvcol"><h2>${esc(s)} · ${list.length}</h2>${list.map((c) => { const p = progress(c); return `
       <div class="tvcard ${isStuck(c) ? 'stuck' : ''}"><span class="stock">${esc(c.stock)}</span>
-      <div>${esc(carTitle(c))}</div><div style="opacity:.8">${esc(c.loc || '')} · ${dur(Date.now() - (c.statusAt || c.created))}</div>
+      <div>${esc(carTitle(c))}</div><div style="opacity:.8">${esc(c.loc || 'No location')} · ${dur(Date.now() - (c.statusAt || c.created))}</div>
       ${s !== 'Arrived' && p.total ? `<div class="bar"><i style="width:${(p.done / p.total) * 100}%"></i></div>` : ''}</div>`; }).join('')}</div>`;
   };
   const keys = cars.filter((c) => c.keyOut).sort((a, b) => a.keyOut.at - b.keyOut.at);
