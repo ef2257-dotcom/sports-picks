@@ -47,6 +47,11 @@ nav.tabs a.on{color:var(--g2);border-top-color:var(--g2)}
 .btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .mut{color:var(--mut)}.small{font-size:14px}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.badge{display:inline-block;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;border:1px solid var(--line);color:var(--ink)}
+.badge.wait{background:var(--coral);color:#2a0c05;border-color:transparent}
+.badge.exp{background:var(--g2);color:#fff;border-color:transparent}
+.tvcard .badge{color:inherit;border-color:#ffffff55}
 .pill{display:inline-block;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap}
 .st-booked{background:var(--soft);color:var(--ink)}
 .st-service{background:light-dark(#dce8f7,#22344d);color:light-dark(#1d4479,#b9d3f5)}
@@ -147,6 +152,8 @@ body.tv header.top,body.tv nav.tabs{display:none}
                    steps:{ service|wash|detail|collected: { to, by, at } },
                    moves:{ id:{ from, to, by, at, why } },
                    told:{ by, at } | null,   (customer told the car is ready)
+                   svcType: one of SVC_TYPES ids, payer: one of PAYERS ids,
+                   waiting: true when the customer is waiting at the dealership,
                    keyOut:{ by, at } | null, keyBox: one of KEY_BOXES (where the keys are when not out),
                    keyLog:{ id:{ act, by, at, box } } }
      config/settings { dealer, extra }   (wording of the ready message)
@@ -167,6 +174,20 @@ const STEP_NAMES = { service: 'Service', wash: 'Wash', detail: 'Detail' };
 const stageIdx = (id) => Math.max(0, STAGES.findIndex((s) => s.id === id));
 const stageOf = (id) => STAGES[stageIdx(id)];
 const ROLES = { admin: 'Manager', advisor: 'Service advisor', tech: 'Technician', yard: 'Wash / detail' };
+// What the car is in for, and who pays. Express cars get a 90-minute pickup time.
+const SVC_TYPES = [['A', 'Service A'], ['B', 'Service B'], ['express', 'Express service'], ['repair', 'Repair'], ['warranty', 'Warranty work'], ['recall', 'Recall']];
+const PAYERS = [['customer', 'Customer pays'], ['warranty', 'Warranty'], ['plan', 'Service plan'], ['internal', 'Internal']];
+const EXPRESS_MIN = 90;
+const nameOf = (list, id) => (list.find((x) => x[0] === id) || [])[1] || '';
+/** Small coloured labels: customer waiting, service type, who pays. */
+function badges(j) {
+  const b = [];
+  if (j.waiting && isOpen(j)) b.push('<span class="badge wait">Customer waiting</span>');
+  if (j.svcType) b.push(`<span class="badge ${j.svcType === 'express' ? 'exp' : ''}">${esc(nameOf(SVC_TYPES, j.svcType))}</span>`);
+  if (j.payer && j.payer !== 'customer' && !(j.payer === 'warranty' && ['warranty', 'recall'].includes(j.svcType))) b.push(`<span class="badge">${esc(nameOf(PAYERS, j.payer))}</span>`);   // "Customer pays" is the usual case, so only the others get a label
+  return b.length ? `<div class="badges">${b.join('')}</div>` : '';
+}
+
 // The three key boxes. Keys are either in one of these or with a person.
 const KEY_BOXES = ['Service drop-off', 'Basement', 'Workshop'];
 const boxName = (j) => (j.keyBox ? `${j.keyBox} key box` : 'a key box');
@@ -213,7 +234,9 @@ const notReady = (j) => ['booked', 'service', 'wash', 'detail'].includes(j.stage
 const isLate = (j) => notReady(j) && j.due && Date.now() > j.due;
 const isSoon = (j) => notReady(j) && j.due && !isLate(j) && j.due - Date.now() < SOON;
 const keyOver = (j) => j.keyOut && Date.now() - j.keyOut.at > KEY_LIMIT;
-const jobsArr = () => Object.values(S.jobs).sort((a, b) => (a.due || 9e15) - (b.due || 9e15));
+// Cars with a customer waiting come first, then by pickup time.
+const byPriority = (a, b) => (!!b.waiting - !!a.waiting) || (a.due || 9e15) - (b.due || 9e15);
+const jobsArr = () => Object.values(S.jobs).sort(byPriority);
 const collectedToday = () => Object.values(S.jobs).filter((j) => j.stage === 'collected' && sameDay(j.stageAt, Date.now())).length;
 const activeStaff = () => Object.entries(S.staff).map(([id, s]) => ({ id, ...s })).filter((s) => s.active !== false).sort((a, b) => a.name.localeCompare(b.name));
 const tagJob = (n) => Object.values(S.jobs).find((j) => isOpen(j) && j.tag === n);
@@ -387,6 +410,7 @@ function jobRow(j, extra) {
     <div class="grow">
       <div class="row" style="justify-content:space-between"><span class="rego">${esc(j.rego)}</span>${stagePill(j)}</div>
       <div style="font-weight:600">${esc(carName(j))}${j.customer ? ` <span class="mut small">· ${esc(j.customer)}</span>` : ''}</div>
+      ${badges(j)}
       <div class="small">${extra ?? [dueNote(j), esc(j.loc || '')].filter(Boolean).join(' · ')}</div>
     </div></a></li>`;
 }
@@ -395,7 +419,7 @@ VIEWS.home = () => {
   const count = (id) => id === 'collected' ? collectedToday() : jobs.filter((j) => j.stage === id).length;
   const late = open.filter(isLate), soon = open.filter(isSoon);
   const ready = open.filter((j) => j.stage === 'ready');
-  const toCall = ready.filter((j) => !j.told).sort((a, b) => a.stageAt - b.stageAt), told = ready.filter((j) => j.told);
+  const toCall = ready.filter((j) => !j.told).sort((a, b) => (!!b.waiting - !!a.waiting) || a.stageAt - b.stageAt), told = ready.filter((j) => j.told);
   const keys = open.filter((j) => j.keyOut).sort((a, b) => a.keyOut.at - b.keyOut.at);
   // My tasks: steps assigned to me that aren't done yet, on cars still in
   const mine = [];
@@ -403,7 +427,7 @@ VIEWS.home = () => {
     const st = j.steps?.[k];
     if (st && st.to === S.me && !st.at) mine.push({ j, k, now: stageOf(j.stage).step === k || (k === 'service' && j.stage === 'booked') });
   }));
-  mine.sort((a, b) => b.now - a.now || (a.j.due || 9e15) - (b.j.due || 9e15));
+  mine.sort((a, b) => b.now - a.now || byPriority(a.j, b.j));
   return `
   <section class="hero"><div class="wrap">
     <h1>${toCall.length ? `${toCall.length} car${toCall.length === 1 ? ' is' : 's are'} ready: customer${toCall.length === 1 ? '' : 's'} not told yet` : late.length ? `${late.length} car${late.length === 1 ? '' : 's'} running late` : soon.length ? `${soon.length} car${soon.length === 1 ? '' : 's'} due in the next hour` : 'Everything is on time'}</h1>
@@ -418,7 +442,7 @@ VIEWS.home = () => {
         </section>
         <section class="card"><h2>My tasks</h2>
           ${!S.staff[S.me] ? '<p class="mut">Pick your name to see your tasks.</p>' : mine.length ? mine.map(({ j, k, now }) => `
-            <div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>
+            <div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>${badges(j)}
               <div class="small"><b>${STEP_NAMES[k]}</b> · ${now ? 'ready for you now' : `<span class="mut">waiting: car is at ${esc(stageOf(j.stage).label)}</span>`}${j.due ? ' · ' + dueNote(j) : ''}</div></div>
               ${now ? `<button class="btn blue sm" data-act="advance" data-job="${esc(j.id)}">${esc(stageOf(j.stage).next)}</button>` : ''}</div>`).join('')
           : '<p class="mut">Nothing assigned to you right now.</p>'}
@@ -426,7 +450,7 @@ VIEWS.home = () => {
       </div>
       <div>
         <section class="card"><h2>Ready: call these customers</h2>
-          ${toCall.length ? toCall.map((j) => `<div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>
+          ${toCall.length ? toCall.map((j) => `<div class="job"><div class="grow"><a href="#car-${esc(j.id)}" class="rego">${esc(j.rego)}</a> <span class="small">${esc(carName(j))}</span>${badges(j)}
               <div class="small">${esc(j.customer || 'No name')}${j.phone ? ' · <b>' + esc(j.phone) + '</b>' : ''}</div>
               <div class="small alert">Ready ${dur(Date.now() - j.stageAt)} ago, not told yet</div></div>
               <div style="display:grid;gap:6px"><button class="btn sm" data-act="copyMsg" data-job="${esc(j.id)}">Copy message</button>
@@ -500,12 +524,16 @@ VIEWS.car = (id) => {
       <div style="padding:16px">
         <div class="row" style="justify-content:space-between"><span class="rego" style="font-size:24px">${esc(j.rego)}</span>${stagePill(j)}</div>
         <h1>${esc(carName(j))}</h1>
+        ${badges(j)}
+        ${isOpen(j) ? `<button class="btn sm" style="margin-top:8px" data-act="toggleWait" data-job="${esc(j.id)}">${j.waiting ? 'Customer has left (not waiting)' : 'Customer is waiting here'}</button>` : ''}
         <p style="margin:4px 0 0">${dueNote(j) || (j.stage === 'ready' ? 'Ready since ' + fmt(j.stageAt) : j.stage === 'collected' ? 'Collected ' + fmt(j.stageAt) : '')}</p>
         <p class="mut" style="margin:2px 0 12px">${esc(j.loc || (j.stage === 'collected' ? 'With the customer' : 'No location'))}${j.tag ? ` · Key tag ${esc(j.tag)}` : ''}</p>
         <div class="grid2 small">
           <div><span class="mut">Customer</span><br>${esc(j.customer || '—')}</div>
           <div><span class="mut">Phone</span><br>${esc(j.phone || '—')}</div>
           <div><span class="mut">Job number</span><br>${esc(j.jobNo || '—')}</div>
+          <div><span class="mut">In for</span><br>${esc(nameOf(SVC_TYPES, j.svcType) || '—')}</div>
+          <div><span class="mut">Who pays</span><br>${esc(nameOf(PAYERS, j.payer) || '—')}</div>
           <div><span class="mut">Pickup time</span><br>${j.due ? fmt(j.due) : '—'}</div>
           <div><span class="mut">Colour</span><br>${esc(j.colour || '—')}</div>
           <div><span class="mut">VIN</span><br><span style="overflow-wrap:anywhere">${esc(j.vin || '—')}</span></div>
@@ -622,6 +650,11 @@ function jobForm(j) {
       <label>Make *<input id="fMake" required value="${j ? v('make') : 'Mercedes-Benz'}"></label>
       <label>Model *<input id="fModel" required list="models" value="${v('model')}"></label>
     </div>
+    <div class="grid2" style="margin-top:10px">
+      <label>In for<select id="fSvc" data-chg="svcType"><option value="">Choose…</option>${SVC_TYPES.map(([id, l]) => `<option value="${id}" ${j?.svcType === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Who pays<select id="fPayer">${PAYERS.map(([id, l]) => `<option value="${id}" ${(j?.payer || 'customer') === id ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    </div>
+    <label class="row" style="margin-top:10px;font-weight:600;color:var(--ink)"><input type="checkbox" id="fWait" style="width:auto;min-height:auto" ${j?.waiting ? 'checked' : ''}> Customer is waiting at the dealership</label>
     <datalist id="models">${MODELS.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
     <div class="grid2" style="margin-top:10px">
       <label>Customer name<input id="fCustomer" value="${v('customer')}" autocomplete="off"></label>
@@ -642,7 +675,7 @@ function jobForm(j) {
     </div>
     <p class="alert" id="formErr"></p>
     <p class="muted" id="saveMsg" style="font-weight:600"></p>
-    <p class="muted" style="font-size:12px">Page version 10</p>
+    <p class="muted" style="font-size:12px">Page version 11</p>
     <button type="button" class="btn pri big" id="saveJob" data-act="submit">${j ? 'Save' : 'Book in'}</button>
   </form>`;
 }
@@ -652,7 +685,7 @@ VIEWS.edit = (id) => {
   if (!j) return `<div class="wrap"><p class="empty">${S.jobsLoaded ? 'Car not found.' : 'Loading…'}</p></div>`;
   return `<div class="wrap"><p><a href="#car-${esc(id)}">Back to car</a></p><h1 style="margin:8px 0 12px">Edit ${esc(j.rego)}</h1>${jobForm(j)}</div>`;
 };
-const FORM_FIELDS = ['fRego', 'fTag', 'fMake', 'fModel', 'fCustomer', 'fPhone', 'fJobNo', 'fDue', 'fColour', 'fVin', 'fNotes', 'fLocSel', 'fKeyBox'];
+const FORM_FIELDS = ['fRego', 'fTag', 'fMake', 'fModel', 'fCustomer', 'fPhone', 'fJobNo', 'fDue', 'fColour', 'fVin', 'fNotes', 'fLocSel', 'fKeyBox', 'fSvc', 'fPayer'];
 function readDraft() {
   const { v, id } = route();
   if (v !== 'add' && v !== 'edit') return S.draft;
@@ -705,7 +738,7 @@ VIEWS.tv = () => {
     const list = open.filter((j) => j.stage === s.id);
     return `<div class="tvcol"><h2>${s.label} · ${list.length}</h2>${list.map((j) => `
       <div class="tvcard ${isLate(j) ? 'late' : ''} ${S.fresh[j.id] && Date.now() - S.fresh[j.id] < 600000 ? 'new' : ''}"><span class="rego">${esc(j.rego)}</span>
-      <div>${esc(j.model || carName(j))}</div>
+      <div>${esc(j.model || carName(j))}</div>${badges(j)}
       ${s.id === 'ready' ? `<div class="${j.told ? '' : 'call'}">${j.told ? 'Customer told ' + clock(j.told.at) : 'Call customer'}</div>` : ''}<div style="opacity:.85">${s.id === 'ready' ? 'Ready since ' + clock(j.stageAt) : j.due ? (isLate(j) ? 'Late, was due ' : 'Due ') + dueText(j.due) : 'No pickup time'}</div></div>`).join('')}</div>`;
   };
   const keys = open.filter((j) => j.keyOut), over = keys.filter(keyOver).length;
@@ -735,7 +768,7 @@ async function advance(j) {
   }
   if (nextStage.id === 'collected') {
     // Customer drove away: keys go with them and the key tag is free again.
-    up.loc = ''; up.keyOut = null; up.tag = null; up.keyBox = null;
+    up.loc = ''; up.keyOut = null; up.tag = null; up.keyBox = null; up.waiting = false;
     up.moves = { [newId('m')]: { from: j.loc || null, to: 'Collected by customer', by: S.me, at: now, why: 'Collected' } };
     up.keyLog = { [newId('k')]: { act: 'customer', by: S.me, at: now } };
   }
@@ -781,6 +814,10 @@ const ACT = {
     if (prev.id === 'booked') up.started = null;
     if (j.stage === 'ready') up.told = null;
     write('jobs/' + j.id, (r) => r.update(up));
+  },
+  toggleWait: async (d) => {
+    const j = S.jobs[d.job]; if (!j || !needMe()) return;
+    if (await write('jobs/' + j.id, (r) => r.update({ waiting: !j.waiting }))) toast(j.waiting ? `${j.rego}: customer not waiting` : `${j.rego}: customer waiting, moved to the top`);
   },
   delJob: async (d) => {
     const j = S.jobs[d.job]; if (!j) return;
@@ -834,6 +871,15 @@ const CHG = {
     if (await write('jobs/' + j.id, (r) => r.update({ steps: { [t.dataset.step]: { to: t.value || null } } })))
       toast(t.value ? `${STEP_NAMES[t.dataset.step]}: ${staffName(t.value)}` : 'Unassigned');
   },
+  svcType: (t) => {
+    if (t.value === 'express' && !$('#fDue').value) {
+      const d = new Date(Date.now() + EXPRESS_MIN * 60000);
+      $('#fDue').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      $('#fWait').checked = true;
+      toast(`Pickup time set to ${clock(d.getTime())} (Express, ${EXPRESS_MIN} min)`);
+    }
+    if ((t.value === 'warranty' || t.value === 'recall') && $('#fPayer').value === 'customer') $('#fPayer').value = 'warranty';
+  },
   role: (t) => write('staff/' + t.dataset.id, (r) => r.update({ role: t.value })),
 };
 
@@ -868,9 +914,13 @@ const FORMS = {
       rego: val('fRego').toUpperCase().replace(/\s+/g, ''), make: val('fMake'), model: val('fModel'),
       customer: val('fCustomer'), phone: val('fPhone'), jobNo: val('fJobNo'), colour: val('fColour'),
       vin: val('fVin').toUpperCase(), notes: val('fNotes'),
+      svcType: nameOf(SVC_TYPES, val('fSvc')) ? val('fSvc') : null,
+      payer: nameOf(PAYERS, val('fPayer')) ? val('fPayer') : 'customer',
+      waiting: !!$('#fWait')?.checked,
       keyBox: KEY_BOXES.includes(val('fKeyBox')) ? val('fKeyBox') : KEY_BOXES[0],
       due: val('fDue') && !isNaN(new Date(val('fDue'))) ? new Date(val('fDue')).getTime() : null, tag: val('fTag') ? Number(val('fTag')) : null,
     };
+    if (job.svcType === 'express' && !job.due && !old) job.due = Date.now() + EXPRESS_MIN * 60000;
     const clash = job.tag && tagJob(job.tag);
     const err = !job.rego ? 'Rego is required' : !job.make || !job.model ? 'Make and model are required'
       : Object.values(S.jobs).some((x) => x.id !== id && isOpen(x) && x.rego === job.rego) ? `${job.rego} is already booked in`
